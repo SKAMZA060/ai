@@ -1,0 +1,8 @@
+target/
+data/
+.git/
+.github/
+.vscode/
+.env
+src/main/resources/application.properties
+*.md
