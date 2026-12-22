@@ -1,11 +1,9 @@
-# Build stage: compile the Spring Boot app with the Maven wrapper.
-FROM eclipse-temurin:21-jdk AS build
+# Build stage: compile the Spring Boot app with Maven on Java 21.
+FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /app
-COPY .mvn .mvn
-COPY mvnw pom.xml ./
+COPY pom.xml ./
 COPY src src
-RUN chmod +x mvnw
-RUN ./mvnw -B -DskipTests package
+RUN mvn -B -DskipTests package
 
 # Runtime stage: run the packaged JAR as a non-root user.
 FROM eclipse-temurin:21-jre
