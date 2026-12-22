@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Organiser</title>
+  <style>
+    /*
+     * Phase 4 frontend: a single static page served by Spring Boot.
+     * No framework or build step so the whole UI stays readable in one file.
+     */
+    :root {
+      --bg: #0f1218; --panel: #171b24; --border: #2a3140;
+      --text: #e6e9ef; --muted: #8b95a7;
+      --accent: #4f8cff; --high: #ff5d5d; --med: #ffb454; --low: #6fcf97;
+      --mark: #f7e26b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    header {
+      padding: 18px 24px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: baseline; gap: 16px;
+    }
+    header h1 { margin: 0; font-size: 18px; }
+    header span { color: var(--muted); font-size: 13px; }
+    main {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 20px;
+      padding: 20px 24px; max-width: 1500px; margin: 0 auto;
+    }
+    @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+    section {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; padding: 18px;
+    }
+    h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; }
+    textarea {
+      width: 100%; min-height: 180px; resize: vertical;
+      background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px; font: inherit;
+    }
+    button {
+      background: var(--accent); color: white; border: none;
+      border-radius: 8px; padding: 9px 16px; font: inherit;
+      cursor: pointer; font-weight: 600;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.ghost {
+      background: transparent; color: var(--text);
+      border: 1px solid var(--border); font-weight: 400;
+    }
+    .row { display: flex; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+    select {
+      background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 10px; font: inherit;
+    }
+    .result { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; }
+    .summary { color: var(--muted); margin-bottom: 10px; }
+    .warnings { margin-top: 10px; padding: 10px; border-radius: 6px;
+      background: rgba(255, 180, 84, 0.08);
+      border: 1px solid rgba(255, 180, 84, 0.3); font-size: 13px; }
+    .warnings strong { color: var(--med); }
+    .warnings ul { margin: 6px 0 0 18px; padding: 0; }
+
+    .action-list { list-style: none; padding: 0; margin: 0; }
+    .action {
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px 12px; margin-bottom: 8px;
+      display: grid; grid-template-columns: auto 1fr auto; gap: 10px;
+      align-items: start; cursor: pointer;
+    }
+    .action:hover { border-color: var(--accent); }
+    .action.done { opacity: 0.5; }
+    .action.done .task { text-decoration: line-through; }
+    .action input[type=checkbox] { margin-top: 3px; }
+    .task { font-weight: 500; }
+    .meta { color: var(--muted); font-size: 12px; margin-top: 4px; }
+    .pill {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 11px; font-weight: 600; text-transform: uppercase;
+    }
+    .pill.high    { background: rgba(255, 93, 93, 0.15); color: var(--high); }
+    .pill.medium  { background: rgba(255, 180, 84, 0.15); color: var(--med); }
+    .pill.low     { background: rgba(111, 207, 151, 0.15); color: var(--low); }
+    .pill.overdue { background: rgba(255, 93, 93, 0.2); color: var(--high); }
+
+    #evidence-panel {
+      margin-top: 20px; padding: 14px; border: 1px solid var(--border);
+      border-radius: 8px; background: var(--bg); display: none;
+    }
+    #evidence-panel .label { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+    #evidence-panel pre {
+      white-space: pre-wrap; word-wrap: break-word; margin: 0;
+      font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace;
+    }
+    mark { background: var(--mark); color: #111; padding: 0 2px; border-radius: 2px; }
+    .empty { color: var(--muted); font-size: 13px; padding: 12px 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>AI Organiser</h1>
+    <span>Notes → summaries + verified action items</span>
+  </header>
+
+  <main>
+    <!-- LEFT: paste notes -->
+    <section>
+      <h2>Add notes</h2>
+      <textarea id="notes-input" placeholder="Paste meeting notes, a voice-note transcript, or anything messy..."></textarea>
+      <div class="row">
+        <button id="submit-btn">Process</button>
+        <span id="status" style="color: var(--muted); font-size: 13px;"></span>
+      </div>
+      <div id="result" class="result" style="display: none;">
+        <div id="result-summary" class="summary"></div>
+        <div id="result-actions"></div>
+        <div id="result-warnings"></div>
+      </div>
+    </section>
+
+    <!-- RIGHT: action list -->
+    <section>
+      <h2>Action items</h2>
+      <div class="row">
+        <select id="filter">
+          <option value="all">All</option>
+          <option value="pending">Pending</option>
+          <option value="due">Due</option>
+          <option value="overdue">Overdue</option>
+          <option value="done">Done</option>
+          <option value="focus">🎯 Today's focus</option>
+        </select>
+        <label style="color: var(--muted); font-size: 13px;">
+          <input type="checkbox" id="smart-sort"> Smart sort
+        </label>
+        <button class="ghost" id="refresh-btn">Refresh</button>
+      </div>
+      <ul id="action-list" class="action-list"></ul>
+      <div id="evidence-panel">
+        <div class="label">Source note (evidence highlighted)</div>
+        <pre id="evidence-source"></pre>
+      </div>
+    </section>
+  </main>
+
+<script>
+  /*
+   * API contract used by this page (matches the Spring controllers):
+   *   POST /notes               -> { id, summary, action_items, warnings }
+   *   GET  /actions?filter=...  -> [ActionItem]
+   *   PATCH /actions/{id}       -> { done: true|false }
+   *   GET  /notes/{id}          -> { id, raw_text, summary, action_items, ... }
+   * Evidence fields on ActionItem are taskEvidence / ownerEvidence / dueDateEvidence
+   * and sourceNoteId. due_date and raw_text are snake_case because they match the
+   * JSON schema used by the prompt.
+   */
+  const $ = (id) => document.getElementById(id);
+  const currentActions = new Map();
+
+  async function api(path, opts = {}) {
+    const res = await fetch(path, {
+      headers: { "Content-Type": "application/json" },
+      ...opts,
+    });
+    const text = await res.text();
+    let data;
+    try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+    if (!res.ok) throw new Error((data && data.error) || res.statusText);
+    return data;
+  }
+
+  // ---- Submit notes ----
+  $("submit-btn").addEventListener("click", async () => {
+    const text = $("notes-input").value.trim();
+    if (!text) return;
+    $("submit-btn").disabled = true;
+    $("status").textContent = "Processing...";
+    try {
+      const response = await api("/notes", { method: "POST", body: JSON.stringify({ text }) });
+      renderResult(response);
+      await loadActions();
+      $("status").textContent = "";
+    } catch (error) {
+      $("status").textContent = "Error: " + error.message;
+    } finally {
+      $("submit-btn").disabled = false;
+    }
+  });
+
+  function renderResult(response) {
+    const items = response.action_items || [];
+    $("result").style.display = "block";
+    $("result-summary").textContent = response.summary || "(no summary)";
+    $("result-actions").innerHTML =
+      `<div style="color: var(--muted); font-size: 13px; margin-bottom: 6px;">
+        ${items.length} action item${items.length === 1 ? "" : "s"} extracted
+      </div>` + items.map(actionItemHTML).join("");
+    rememberActions(items);
+    attachActionHandlers();
+
+    if (response.warnings && response.warnings.length) {
+      $("result-warnings").innerHTML = `<div class="warnings">
+        <strong>${response.warnings.length} validator warning${response.warnings.length === 1 ? "" : "s"}</strong>
+        <ul>${response.warnings.map(w => `<li>${escapeHTML(w)}</li>`).join("")}</ul>
+      </div>`;
+    } else {
+      $("result-warnings").innerHTML = "";
+    }
+  }
+
+  // ---- Actions list ----
+  async function loadActions() {
+    const filter = $("filter").value;
+    const smart = $("smart-sort").checked;
+    const params = new URLSearchParams();
+    if (filter === "focus") params.set("view", "focus");
+    else params.set("filter", filter);
+    if (smart) params.set("sort", "smart");
+
+    try {
+      const items = await api("/actions?" + params.toString());
+      rememberActions(items);
+      const list = $("action-list");
+      if (!items.length) {
+        list.innerHTML = `<div class="empty">No action items yet. Add some notes on the left.</div>`;
+        return;
+      }
+      list.innerHTML = items.map(actionItemHTML).join("");
+      attachActionHandlers();
+    } catch (error) {
+      $("action-list").innerHTML = `<div class="empty">Error: ${escapeHTML(error.message)}</div>`;
+    }
+  }
+
+  function rememberActions(items) {
+    for (const item of items) {
+      currentActions.set(item.id, item);
+    }
+  }
+
+  function actionItemHTML(item) {
+    const priority = ["high", "medium", "low"].includes(item.priority) ? item.priority : "low";
+    const overdue = !item.done && item.due_date && item.due_date < localTodayISO();
+    const owner = item.owner ? `👤 ${escapeHTML(item.owner)}` : "";
+    const due = item.due_date
+      ? ` · 📅 ${escapeHTML(item.due_date)}${overdue ? ' <span class="pill overdue">overdue</span>' : ""}`
+      : "";
+    return `<li class="action ${item.done ? "done" : ""}" data-id="${escapeHTML(item.id)}" data-note="${escapeHTML(item.sourceNoteId || "")}">
+      <input type="checkbox" ${item.done ? "checked" : ""} data-action-id="${escapeHTML(item.id)}">
+      <div>
+        <div class="task">${escapeHTML(item.task)}</div>
+        <div class="meta">
+          ${owner}${due}
+          · <span class="pill ${priority}">${priority}</span>
+        </div>
+      </div>
+    </li>`;
+  }
+
+  function attachActionHandlers() {
+    document.querySelectorAll("input[data-action-id]").forEach(checkbox => {
+      checkbox.addEventListener("click", async (event) => {
+        event.stopPropagation();
+        const id = checkbox.dataset.actionId;
+        try {
+          await api(`/actions/${encodeURIComponent(id)}`, {
+            method: "PATCH",
+            body: JSON.stringify({ done: checkbox.checked }),
+          });
+          await loadActions();
+        } catch (error) {
+          alert("Failed: " + error.message);
+          await loadActions();
+        }
+      });
+    });
+
+    document.querySelectorAll(".action").forEach(item => {
+      item.addEventListener("click", () => showEvidence(item.dataset.id, item.dataset.note));
+    });
+  }
+
+  // ---- Evidence drawer ----
+  let currentEvidenceActionId = null;
+
+  async function showEvidence(actionId, noteId) {
+    if (currentEvidenceActionId === actionId && $("evidence-panel").style.display === "block") {
+      $("evidence-panel").style.display = "none";
+      currentEvidenceActionId = null;
+      return;
+    }
+
+    try {
+      if (!noteId) {
+        throw new Error("This action has no source note.");
+      }
+      const note = await api(`/notes/${encodeURIComponent(noteId)}`);
+      const action = await findAction(actionId);
+      const raw = note.raw_text || "";
+      const highlights = [
+        action && action.taskEvidence,
+        action && action.ownerEvidence,
+        action && action.dueDateEvidence,
+      ].filter(quote => quote && quote.length > 0);
+      $("evidence-source").innerHTML = highlightQuotes(raw, highlights);
+      $("evidence-panel").style.display = "block";
+      currentEvidenceActionId = actionId;
+    } catch (error) {
+      $("evidence-panel").style.display = "block";
+      $("evidence-source").textContent = "Could not load source: " + error.message;
+    }
+  }
+
+  async function findAction(actionId) {
+    if (currentActions.has(actionId)) {
+      return currentActions.get(actionId);
+    }
+    // The action may be hidden by the current filter; fall back to the full list.
+    const items = await api("/actions?filter=all");
+    rememberActions(items);
+    return currentActions.get(actionId) || null;
+  }
+
+  /**
+   * Escapes the note first, then wraps the first case-insensitive occurrence of
+   * each evidence quote in a <mark>. Quotes are escaped before building the regex
+   * so they cannot inject HTML or regex syntax.
+   */
+  function highlightQuotes(raw, quotes) {
+    let output = escapeHTML(raw);
+    for (const quote of quotes) {
+      const escapedQuote = escapeHTML(quote);
+      if (!escapedQuote) continue;
+      const pattern = escapedQuote.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      output = output.replace(new RegExp(pattern, "i"), match => `<mark>${match}</mark>`);
+    }
+    return output;
+  }
+
+  function localTodayISO() {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+
+  function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, character => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    }[character]));
+  }
+
+  // ---- Wire up controls ----
+  $("filter").addEventListener("change", loadActions);
+  $("smart-sort").addEventListener("change", loadActions);
+  $("refresh-btn").addEventListener("click", loadActions);
+
+  // Load existing actions on page open.
+  loadActions();
+</script>
+</body>
+</html>

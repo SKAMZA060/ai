@@ -222,7 +222,7 @@ samples 2 and 3 were stable. Sample 2 owners were 0/2 in both runs — the voice
 speaker labels are not being chosen as owners, which is useful evidence for the README's
 "what I would improve" section. No validator warnings were produced in either run.
 
-## Phase 4 — Frontend (YYYY-MM-DD)
+## Phase 4 — Frontend (2026-12-22)
 
 **What changed:** single-page HTML/CSS/JS frontend served from Spring
 Boot static resources. Two panels: paste notes + actions. Evidence
@@ -262,3 +262,14 @@ quote in the source note.
   the pipeline.
 - Notes list page: GET /notes exists (Phase 2) but no UI. Would be a
   "what I'd improve" item.
+
+**Implementation note:** the frontend uses the backend's actual JSON contract:
+`action_items`, `due_date`, and `raw_text` are snake_case, while provenance fields
+(`taskEvidence`, `ownerEvidence`, `dueDateEvidence`, `sourceNoteId`) are camelCase.
+The action map keeps evidence available across filters, and every quote is escaped
+before being wrapped in `<mark>`.
+
+**Verification (2026-12-22):** served at `http://localhost:8080/` (HTTP 200); browser-tested
+paste → Process → action list → checkbox done → filter change → click action → evidence panel
+with source note and yellow highlights. Seeded test storage was removed afterwards.
+
