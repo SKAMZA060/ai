@@ -279,3 +279,19 @@ files. `LlmClient` now reads `DEEPSEEK_API_KEY` and `DEEPSEEK_MODEL` first (stan
 uppercase underscore names for `fly secrets set`) and falls back to the local gitignored
 `deepseek.api.key` / `deepseek.model` properties. Local development still works unchanged;
 production can set `fly secrets set DEEPSEEK_API_KEY=... DEEPSEEK_MODEL=deepseek-flash`.
+
+## Deployment — Fly.io (2026-12-22)
+
+**First launch failure:** deployment `2529848` failed during launch planning with
+`Could not find a Dockerfile, nor detect a runtime or framework from source code`.
+The repository had a Maven `pom.xml` but no Dockerfile and no `fly.toml`, so Fly.io's
+planner could not select a builder.
+
+**Fix:**
+- Added a multi-stage `Dockerfile`: `maven:3.9-eclipse-temurin-21` builds the JAR, then
+  `eclipse-temurin:21-jre` runs it as a non-root user.
+- Added `fly.toml` for app `22122026` in region `fra`, forwarding HTTP to port `8080`.
+- Added `.dockerignore` so `target/`, `data/`, `.env`, and local `application.properties`
+  never enter the image.
+- DeepSeek configuration is provided on Fly.io through `DEEPSEEK_API_KEY` and optionally
+  `DEEPSEEK_MODEL`.
