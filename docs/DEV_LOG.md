@@ -303,3 +303,9 @@ checkbox, styled action cards, evidence drawer, toast feedback and responsive
 layout. Kept the same API contract and all existing behavior. During browser
 testing I also fixed nested `<mark>` tags in evidence highlighting by matching
 unique quotes in one longest-first regex pass.
+
+**Phase 4 usability update (2026-12-22):** added a `DELETE /actions/completed` endpoint
+and `Clear done` UI action, transcript file upload/drag-and-drop for `.txt`/`.srt`/`.vtt`
+files, Ctrl/⌘+Enter extraction, auto-clear of the note box after a successful extraction,
+a non-resizable textarea, and removed the external model name from the UI. Added README
+with screenshots under `docs/images/`.

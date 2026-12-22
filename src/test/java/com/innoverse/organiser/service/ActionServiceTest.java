@@ -106,6 +106,24 @@ class ActionServiceTest {
 	}
 
 	@Test
+	void clearCompletedRemovesOnlyDoneActionsAcrossNotes() {
+		NoteStore store = newStore();
+		store.saveProcessed("first note", new NoteResponse("n1", "Summary one", List.of(
+				new ActionItem("a1", "Pending one", null, null, "medium", false),
+				new ActionItem("a2", "Done one", null, null, "high", true))));
+		store.saveProcessed("second note", new NoteResponse("n2", "Summary two", List.of(
+				new ActionItem("a3", "Done two", null, null, "low", true))));
+		ActionService service = new ActionService(store);
+
+		int removed = service.clearCompleted();
+
+		assertEquals(2, removed);
+		assertEquals(List.of("a1"), service.list("all").stream().map(ActionItem::id).toList());
+		assertTrue(service.list("done").isEmpty());
+		assertEquals(2, store.readAll().size());
+	}
+
+	@Test
 	void setDoneRejectsUnknownIdsAndMissingField() {
 		NoteStore store = newStore();
 		store.saveProcessed("raw note", new NoteResponse("n1", "Summary", List.of(

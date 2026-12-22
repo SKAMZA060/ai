@@ -176,6 +176,14 @@ public class ActionService {
 				.orElseThrow(() -> new NoSuchElementException("Action not found: " + id));
 	}
 
+	/**
+	 * Permanently removes every completed action from the store. Returns how many
+	 * actions were removed so the API can report it back to the UI.
+	 */
+	public int clearCompleted() {
+		return store.deleteCompletedActions();
+	}
+
 	private static boolean isDone(ActionItem item) {
 		return item != null && Boolean.TRUE.equals(item.done());
 	}

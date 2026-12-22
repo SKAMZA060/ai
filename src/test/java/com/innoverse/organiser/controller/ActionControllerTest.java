@@ -48,6 +48,20 @@ class ActionControllerTest {
 				errorMessage(missingDone));
 	}
 
+	@Test
+	void clearCompletedReturnsRemovedCount() {
+		NoteStore store = new NoteStore(tempDir.resolve("notes.json").toString());
+		store.saveProcessed("raw note", new NoteResponse("n1", "Summary", List.of(
+				new ActionItem("a1", "Pending", null, null, "medium", false),
+				new ActionItem("a2", "Done", null, null, "high", true))));
+		ActionController controller = new ActionController(new ActionService(store));
+
+		ResponseEntity<?> response = controller.clearCompleted();
+
+		assertEquals(200, response.getStatusCode().value());
+		assertEquals(1, ((Map<?, ?>) response.getBody()).get("removed"));
+	}
+
 	private static String errorMessage(ResponseEntity<?> response) {
 		return ((Map<?, ?>) response.getBody()).get("error").toString();
 	}

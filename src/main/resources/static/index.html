@@ -389,7 +389,7 @@
     textarea {
       width: 100%;
       min-height: 200px;
-      resize: vertical;
+      resize: none;
       padding: 16px 18px;
       border: 1px solid var(--line-strong);
       border-radius: 18px;
@@ -408,6 +408,19 @@
       border-color: rgba(79, 124, 255, 0.55);
       background: #fff;
       box-shadow: 0 0 0 4px rgba(79, 124, 255, 0.10);
+    }
+
+    #notes-input.drag-over {
+      border-color: rgba(34, 205, 183, 0.75);
+      background: #f6fffd;
+      box-shadow: 0 0 0 4px rgba(34, 205, 183, 0.14);
+    }
+
+    .input-hint {
+      margin: 9px 2px 0;
+      color: var(--muted);
+      font-size: 11.5px;
+      line-height: 1.5;
     }
 
     .btn {
@@ -451,6 +464,11 @@
     }
 
     .btn-ghost:hover { background: #fff; }
+
+    .btn-small {
+      padding: 8px 12px;
+      font-size: 11px;
+    }
 
     .btn-arrow { font-size: 16px; line-height: 1; }
 
@@ -1075,16 +1093,18 @@
             <p class="panel-kicker">Capture</p>
             <h2>Drop in a messy note</h2>
           </div>
-          <span class="panel-chip">DeepSeek</span>
         </div>
         <label class="sr-only" for="notes-input">Note text</label>
         <textarea id="notes-input" placeholder="Paste meeting notes, a voice-note transcript, or anything messy..."></textarea>
+        <p class="input-hint">Paste text, drop a transcript file, or upload a .txt / .srt / .vtt transcript. Press Ctrl/⌘ + Enter to extract.</p>
+        <input type="file" id="transcript-file" accept=".txt,.md,.srt,.vtt,.csv,.log,text/plain" hidden>
         <div class="composer-actions">
           <button id="submit-btn" class="btn btn-primary" type="button">
             <span class="btn-spinner" id="submit-spinner" hidden></span>
             <span id="submit-label">Extract actions</span>
             <span class="btn-arrow" aria-hidden="true">→</span>
           </button>
+          <button id="upload-btn" class="btn btn-ghost" type="button" title="Upload a text transcript (.txt, .srt, .vtt)">Upload transcript</button>
           <button id="clear-btn" class="btn btn-ghost" type="button">Clear</button>
           <span id="status" class="status-text" role="status" aria-live="polite"></span>
         </div>
@@ -1111,6 +1131,7 @@
           </div>
           <div class="board-tools">
             <span id="action-count" class="count-chip">0</span>
+            <button id="clear-done-btn" class="btn btn-ghost btn-small" type="button" title="Remove all completed actions">Clear done</button>
             <button id="refresh-btn" class="icon-btn" type="button" aria-label="Refresh actions" title="Refresh actions">↻</button>
           </div>
         </div>
@@ -1209,6 +1230,7 @@
         body: JSON.stringify({ text }),
       });
       renderResult(response);
+      $("notes-input").value = "";
       await loadActions();
     } catch (error) {
       showToast("Could not process note: " + error.message, true);
@@ -1220,6 +1242,52 @@
   $("clear-btn").addEventListener("click", () => {
     $("notes-input").value = "";
     $("notes-input").focus();
+  });
+
+  $("upload-btn").addEventListener("click", () => $("transcript-file").click());
+
+  $("transcript-file").addEventListener("change", async (event) => {
+    const file = event.target.files && event.target.files[0];
+    if (file) await loadTranscriptFile(file);
+    event.target.value = "";
+  });
+
+  async function loadTranscriptFile(file) {
+    try {
+      const text = await file.text();
+      if (!text.trim()) {
+        showToast("That transcript file is empty.", true);
+        return;
+      }
+      if (text.length > 20000) {
+        showToast("That transcript is too large (max 20,000 characters).", true);
+        return;
+      }
+      $("notes-input").value = text;
+      $("notes-input").focus();
+      showToast("Loaded " + file.name);
+    } catch (error) {
+      showToast("Could not read file: " + error.message, true);
+    }
+  }
+
+  const notesInput = $("notes-input");
+  notesInput.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    notesInput.classList.add("drag-over");
+  });
+  notesInput.addEventListener("dragleave", () => notesInput.classList.remove("drag-over"));
+  notesInput.addEventListener("drop", async (event) => {
+    event.preventDefault();
+    notesInput.classList.remove("drag-over");
+    const file = event.dataTransfer.files && event.dataTransfer.files[0];
+    if (file) await loadTranscriptFile(file);
+  });
+  notesInput.addEventListener("keydown", (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+      event.preventDefault();
+      $("submit-btn").click();
+    }
   });
 
   function renderResult(response) {
@@ -1384,6 +1452,18 @@
   $("refresh-btn").addEventListener("click", async () => {
     await loadActions();
     showToast("Refreshed.");
+  });
+
+  $("clear-done-btn").addEventListener("click", async () => {
+    if (!confirm("Remove all completed actions? This cannot be undone.")) return;
+    try {
+      const result = await api("/actions/completed", { method: "DELETE" });
+      const count = result.removed || 0;
+      showToast(`Cleared ${count} completed action${count === 1 ? "" : "s"}.`);
+      await loadActions();
+    } catch (error) {
+      showToast("Could not clear completed actions: " + error.message, true);
+    }
   });
 
   async function findAction(actionId) {

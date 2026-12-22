@@ -122,6 +122,38 @@ public class NoteStore {
 		return Optional.empty();
 	}
 
+	/**
+	 * Removes every action item marked done from all stored notes and persists the
+	 * result. The notes themselves are kept so their summaries and raw text remain
+	 * available. Returns the number of action items removed.
+	 */
+	public synchronized int deleteCompletedActions() {
+		StoredData data = load();
+		List<StoredNote> notes = new ArrayList<>(data.notes());
+		int removed = 0;
+		for (int noteIndex = 0; noteIndex < notes.size(); noteIndex++) {
+			StoredNote note = notes.get(noteIndex);
+			List<ActionItem> items = note.actionItems() == null ? List.of() : note.actionItems();
+			List<ActionItem> kept = new ArrayList<>();
+			for (ActionItem item : items) {
+				if (item != null && Boolean.TRUE.equals(item.done())) {
+					removed++;
+				} else {
+					kept.add(item);
+				}
+			}
+			if (kept.size() != items.size()) {
+				notes.set(noteIndex, new StoredNote(
+						note.id(), note.rawText(), note.summary(), kept,
+						note.status(), note.error(), note.createdAt()));
+			}
+		}
+		if (removed > 0) {
+			write(new StoredData(notes));
+		}
+		return removed;
+	}
+
 	private StoredData load() {
 		if (!Files.exists(file)) {
 			return new StoredData(new ArrayList<>());
