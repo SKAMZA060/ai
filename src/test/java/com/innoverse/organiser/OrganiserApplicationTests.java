@@ -1,10 +1,10 @@
-package com.mini.ai;
+package com.innoverse.organiser;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 
 @SpringBootTest
-class AiApplicationTests {
+class OrganiserApplicationTests {
 
 	@Test
 	void contextLoads() {

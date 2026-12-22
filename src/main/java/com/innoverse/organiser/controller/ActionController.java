@@ -1,0 +1,52 @@
+package com.innoverse.organiser.controller;
+
+import java.util.List;
+import java.util.Map;
+import java.util.NoSuchElementException;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.innoverse.organiser.model.ActionItem;
+import com.innoverse.organiser.model.ActionPatch;
+import com.innoverse.organiser.service.ActionService;
+
+@RestController
+@RequestMapping("/actions")
+public class ActionController {
+
+	private final ActionService service;
+
+	public ActionController(ActionService service) {
+		this.service = service;
+	}
+
+	@GetMapping
+	public ResponseEntity<?> list(@RequestParam(value = "filter", required = false) String filter) {
+		try {
+			List<ActionItem> items = service.list(filter);
+			return ResponseEntity.ok(items);
+		} catch (IllegalArgumentException e) {
+			return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+		}
+	}
+
+	@PatchMapping("/{id}")
+	public ResponseEntity<?> patch(@PathVariable String id,
+			@RequestBody(required = false) ActionPatch patch) {
+		try {
+			return ResponseEntity.ok(service.setDone(id, patch));
+		} catch (NoSuchElementException e) {
+			return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", e.getMessage()));
+		} catch (IllegalArgumentException e) {
+			return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+		}
+	}
+}

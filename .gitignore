@@ -3,6 +3,10 @@ target/
 
 ### Secrets ###
 .env
+src/main/resources/application.properties
+
+### Runtime data ###
+data/
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/

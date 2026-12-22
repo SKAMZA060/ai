@@ -1,0 +1,9 @@
+Notes from the side-project sync — 18/12 (sorry for the delay writing this up!)
+
+- We agreed the app should launch with only one extra feature. Decision logged: smart prioritisation.
+- Priya to write the JSON storage layer — deadline 2027-01-08
+- Me: add the validation tests for invented due dates. I said I'd do it before end of day Friday
+- Someone needs to email the beta testers ... no owner decided yet. Target: 3 Feb
+- IMPORTANT/urgent: check the API costs before we share the link. owner: me, by 31 December
+- Maybe rename project? not an action, just a thought
+- Follow up with Dr Govender after submission? (no date, let's not promise)

@@ -1,0 +1,8 @@
+monday standup — kinda rushed, sorry
+present: Thabo, Lerato, me, Sipho (late, on phone)
+
+thabo says api rate limit issue is blocking QA. he'll add backoff + retry by 24 Dec. needs review from lerato before friday
+lerato: finishing the onboarding docs, she said she'll send draft to me tomorrow. also we need to decide on the "save to notion" thing? maybe cut it
+me: update README by 2026-12-23
+sipho: will look at the broken login redirect — said ASAP, it's a blocker for the demo
+next standup wednesday 9:30. someone bring the deploy checklist

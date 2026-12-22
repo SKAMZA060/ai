@@ -1,13 +1,13 @@
-package com.mini.ai;
+package com.innoverse.organiser;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-public class AiApplication {
+public class OrganiserApplication {
 
 	public static void main(String[] args) {
-		SpringApplication.run(AiApplication.class, args);
+		SpringApplication.run(OrganiserApplication.class, args);
 	}
 
 }
