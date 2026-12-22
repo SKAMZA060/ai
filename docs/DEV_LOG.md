@@ -309,3 +309,18 @@ and `Clear done` UI action, transcript file upload/drag-and-drop for `.txt`/`.sr
 files, Ctrl/⌘+Enter extraction, auto-clear of the note box after a successful extraction,
 a non-resizable textarea, and removed the external model name from the UI. Added README
 with screenshots under `docs/images/`.
+
+**Persistence + audio update (2026-12-22):**
+- `NoteStore` now performs atomic temp-file + move writes and resolves storage from
+  `ORGANISER_STORAGE_PATH` first (`organiser.storage.path` fallback).
+- Fly config now mounts volume `organiser_data` at `/app/data` and sets
+  `ORGANISER_STORAGE_PATH=/app/data/notes.json`. `docker-entrypoint.sh` fixes the mounted
+  volume permissions and then drops to the app user. Create the volume with
+  `fly volumes create organiser_data --region fra --size 1 -a 22122026` before deploy.
+- Added OpenAI audio transcription at `POST /transcribe` using
+  `/v1/audio/transcriptions` (default model `gpt-transcribe`, configurable with
+  `OPENAI_TRANSCRIPTION_MODEL`). DeepSeek remains the text-extraction model.
+- The UI accepts audio files and text transcripts by upload or drag-and-drop. Audio is
+  transcribed first, placed in the note box for review, then extracted normally.
+- Added deterministic tests for the OpenAI multipart request/response contract; full test
+  suite is now 38 tests.

@@ -121,6 +121,9 @@ class ActionServiceTest {
 		assertEquals(List.of("a1"), service.list("all").stream().map(ActionItem::id).toList());
 		assertTrue(service.list("done").isEmpty());
 		assertEquals(2, store.readAll().size());
+
+		ActionService reloaded = new ActionService(newStore());
+		assertEquals(List.of("a1"), reloaded.list("all").stream().map(ActionItem::id).toList());
 	}
 
 	@Test

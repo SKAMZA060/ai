@@ -13,6 +13,8 @@ RUN groupadd --gid 10001 appuser \
 	&& mkdir -p /app/data \
 	&& chown -R appuser:appuser /app
 COPY --from=build --chown=appuser:appuser /app/target/ai-0.0.1-SNAPSHOT.jar app.jar
-USER appuser
+COPY --chown=appuser:appuser docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+USER root
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

@@ -1,8 +1,10 @@
 package com.innoverse.organiser.store;
 
 import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,7 +36,8 @@ public class NoteStore {
 	private final Path file;
 	private final ObjectMapper objectMapper = new ObjectMapper();
 
-	public NoteStore(@Value("${organiser.storage.path:data/notes.json}") String filePath) {
+	public NoteStore(
+			@Value("${ORGANISER_STORAGE_PATH:${organiser.storage.path:data/notes.json}}") String filePath) {
 		this.file = Path.of(filePath);
 	}
 
@@ -177,12 +180,18 @@ public class NoteStore {
 	}
 
 	private void write(StoredData data) {
+		Path temp = file.resolveSibling(file.getFileName() + ".tmp");
 		try {
 			Path parent = file.getParent();
 			if (parent != null) {
 				Files.createDirectories(parent);
 			}
-			objectMapper.writerWithDefaultPrettyPrinter().writeValue(file, data);
+			objectMapper.writerWithDefaultPrettyPrinter().writeValue(temp, data);
+			try {
+				Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			} catch (AtomicMoveNotSupportedException e) {
+				Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+			}
 		} catch (IOException e) {
 			throw new IllegalStateException("Could not save notes to " + file, e);
 		} catch (JacksonException e) {

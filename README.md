@@ -12,11 +12,12 @@ Live URL to avoid manual Setup:  https://22122026.fly.dev
 
 ## What it is
 
-Paste a messy note (or upload/drop a `.txt`, `.srt`, or `.vtt` transcript). The app sends it to
-DeepSeek, gets back a summary and structured action items, and checks every extracted field
-against the source text before saving it. The board supports filters, smart prioritisation,
-marking items done, clearing completed items, and a **View source** evidence drawer that
-highlights the exact quote the model cited.
+Paste a messy note, upload/drop a `.txt`, `.srt`, or `.vtt` transcript, or upload an audio
+recording. Audio is transcribed via OpenAI, then the text is sent to DeepSeek for a summary and
+structured action items. Every extracted field is checked against the source text before
+saving. The board supports filters, smart prioritisation, marking items done, clearing
+completed items, and a **View source** evidence drawer that highlights the exact quote the
+model cited.
 
 Working screenshots:
 
@@ -31,6 +32,7 @@ Working screenshots:
 - Java 21+
 - Internet access for the DeepSeek API call
 - A DeepSeek API key
+- For raw audio upload: an OpenAI API key
 
 ### Local run (verified)
 
@@ -38,21 +40,28 @@ Working screenshots:
 git clone https://github.com/SKAMZA060/ai.git
 cd ai
 export DEEPSEEK_API_KEY="your-key-here"
+# Needed only for raw audio upload / transcription:
+export OPENAI_API_KEY="your-openai-key-here"
 ./mvnw spring-boot:run
 ```
 
 Open [http://localhost:8080](http://localhost:8080).
 
-For local development the key can alternatively live in the gitignored
+For local development the keys can alternatively live in the gitignored
 `src/main/resources/application.properties`:
 
 ```properties
 deepseek.api.key=your-key-here
 deepseek.model=deepseek-flash
+openai.api.key=your-openai-key-here
+openai.transcription.model=gpt-transcribe
 ```
 
-The app checks `DEEPSEEK_API_KEY` / `DEEPSEEK_MODEL` first and falls back to those local
-properties. Runtime notes are stored in `data/notes.json` (gitignored).
+The app checks `DEEPSEEK_API_KEY` / `DEEPSEEK_MODEL` first and falls back to the local
+DeepSeek properties. Audio transcription uses `OPENAI_API_KEY` (or `openai.api.key`) and
+`OPENAI_TRANSCRIPTION_MODEL` (or `openai.transcription.model`, default `gpt-transcribe`).
+Runtime notes are stored in `data/notes.json` (gitignored). Writes use an atomic temp-file
+swap so a crash cannot leave a half-written JSON file.
 
 ### Tests
 
@@ -67,16 +76,21 @@ real model output is non-deterministic and costs a small amount per run.
 ### Fly.io deployment
 
 A `Dockerfile`, `.dockerignore`, and `fly.toml` are included for app `22122026` (region `fra`,
-port `8080`):
+port `8080`). The app stores notes on a Fly volume mounted at `/app/data`; create the volume once
+before the first deploy:
 
 ```bash
+fly volumes create organiser_data --region fra --size 1 -a 22122026
 fly secrets set DEEPSEEK_API_KEY="your-key-here" -a 22122026
+fly secrets set OPENAI_API_KEY="your-openai-key-here" -a 22122026
 fly secrets set DEEPSEEK_MODEL="deepseek-flash" -a 22122026
 fly deploy -a 22122026
 ```
 
-The Fly.io machine filesystem is ephemeral unless a volume is mounted; see
-[What I would improve with more time](#what-i-would-improve-with-more-time).
+`fly.toml` sets `ORGANISER_STORAGE_PATH=/app/data/notes.json`, and the container entrypoint
+fixes the mounted volume permissions before dropping to the non-root app user. Notes therefore
+survive machine restarts and redeploys. The free-tier setup uses one machine; running multiple
+machines would require one volume per machine (or a move to a shared database).
 
 ## What it does
 
@@ -92,8 +106,13 @@ The Fly.io machine filesystem is ephemeral unless a volume is mounted; see
 - **Evidence provenance:** every item stores the exact source quote for its task, owner, and
   due date. Items without verifiable task evidence are dropped; unverifiable owners/dates are
   nulled and reported as warnings.
-- **Transcript upload:** the UI can load text transcript files (`.txt`, `.md`, `.srt`, `.vtt`,
-  `.csv`, `.log`) by button or drag-and-drop, then extracts and clears the box automatically.
+- **Audio and transcript upload:** the UI can load text transcript files (`.txt`, `.md`, `.srt`,
+  `.vtt`, `.csv`, `.log`) directly, or upload/drop an audio recording (`.mp3`, `.m4a`, `.wav`,
+  `.webm`, `.mp4`, and other common audio formats). Audio is transcribed through OpenAI's
+  `/v1/audio/transcriptions` endpoint and placed in the note box for review before extraction.
+- **Persistence:** notes and action items are written atomically to `data/notes.json`; on Fly.io
+  the file lives on a mounted volume. Marking actions done, clearing completed actions, and
+  adding notes all survive restarts and redeploys.
 
 ## API endpoints
 
@@ -105,6 +124,7 @@ The Fly.io machine filesystem is ephemeral unless a volume is mounted; see
 | `GET` | `/actions` | List actions; supports `filter`, `sort=smart`, `view=focus` |
 | `PATCH` | `/actions/{id}` | Set `done` true or false |
 | `DELETE` | `/actions/completed` | Remove all completed actions |
+| `POST` | `/transcribe` | Multipart audio upload; returns `{ "text": "..." }` via OpenAI |
 
 All errors are JSON objects with an `error` field.
 
@@ -117,10 +137,15 @@ All errors are JSON objects with an `error` field.
   `java.net.http.HttpClient` and Jackson 3, so there is no extra SDK dependency to explain. JSON
   mode (`response_format: {"type": "json_object"}`) improves structured output; schema
   enforcement and validation still stay in my Java code.
-- **JSON file storage (`data/notes.json`).** The app is single-user and the dataset is tiny.
-  A JSON file is inspectable, requires no setup, and makes persistence work immediately. The
-  trade-off is no multi-instance concurrency, and on Fly.io the file is ephemeral without a
-  mounted volume.
+- **DeepSeek for text extraction, OpenAI for audio transcription.** DeepSeek Chat Completions is
+  text-only, so raw audio uploads go through OpenAI's `/v1/audio/transcriptions` endpoint
+  (`gpt-transcribe` by default, configurable). Keeping the providers separate keeps each job
+  simple and makes the text-extraction path work even without an OpenAI key.
+- **JSON file storage (`data/notes.json`) with a Fly volume.** The app is single-user and the
+  dataset is tiny. A JSON file is inspectable, requires no setup, and persists immediately. On
+  Fly.io the file is mounted at `/app/data` on a volume, and writes use an atomic temp-file
+  swap. The trade-off is no multi-instance concurrency; multiple machines would need a shared
+  database.
 - **Evidence-first validation.** For each field I store a source quote and require the value and
   quote to appear in the note. This is a deliberate trust layer: the model can hallucinate a
   date, but it cannot easily also produce a quote that is genuinely in the source. Relative
@@ -131,8 +156,8 @@ All errors are JSON objects with an `error` field.
 - **No frontend framework.** One HTML/CSS/JS file served by Spring Boot keeps one deployable and
   one URL. There is no npm build step and the whole UI can be read quickly.
 - **Secrets stay out of Git.** `.env` and `src/main/resources/application.properties` are
-  gitignored. Production uses `DEEPSEEK_API_KEY` and optional `DEEPSEEK_MODEL` environment
-  variables.
+  gitignored. Production uses `DEEPSEEK_API_KEY`, `OPENAI_API_KEY`, and optional model
+  environment variables.
 
 ## How I used AI to build it
 
@@ -170,12 +195,11 @@ zero.
 
 ## What I would improve with more time
 
-1. **Real audio transcription.** The app accepts text transcripts (`.txt`, `.srt`, `.vtt`), but
-   not raw audio files. Adding Whisper or another speech-to-text model would cover voice notes
-   directly.
-2. **Durable, concurrent storage.** Replace the JSON file with SQLite/Postgres and mount a
-   Fly.io volume so action state survives machine replacement and multiple users. The current
-   file is deliberately simple for a single-user demo.
+1. **Speaker diarization and timestamps.** Audio is transcribed as plain text today. Adding
+   speaker labels (for example Speaker 1 / Speaker 2) and timestamps would make voice notes
+   even more useful for owner detection.
+2. **Durable multi-user storage.** The JSON file on a Fly volume is enough for one user, but a
+   SQLite or hosted database with locking would support multiple machines and concurrent users.
 3. **Smarter evidence matching.** The current validator compares normalised substrings. A
    semantic/embedding or fuzzy-edit-distance check could keep legitimate paraphrases while still
    catching invented dates and names.
@@ -185,8 +209,8 @@ zero.
    regression tracking rather than a manually read scoreboard. The current live eval already
    shows honest variance: samples passed 3/3 across two runs, but sample 1 moved between 100%
    and 80% action matching.
-6. **Production hardening.** Authentication, rate limiting, request-size limits, and a cost cap
-   would matter if this were exposed publicly.
+6. **Production hardening.** Authentication, rate limiting, upload scanning, and explicit API
+   cost caps would matter if this were exposed publicly.
 
 ## Samples
 
@@ -213,20 +237,27 @@ Two layers are documented in [docs/EVAL.md](docs/EVAL.md):
 - Golden matching is fuzzy for task text (exact, substring, or at least two shared content
   tokens) and exact for owner, due date, and priority. Thresholds are per sample because a
   voice transcript is harder than structured standup notes.
+- The OpenAI transcription client is tested against a local fake HTTP server that checks the
+  multipart request shape, auth header, model field, and response parsing. A live audio upload
+  requires `OPENAI_API_KEY`.
 
-Current verified test suite: **33 tests, 0 failures** on `./mvnw test`.
+Current verified test suite: **38 tests, 0 failures** on `./mvnw test`.
 
 ## Project structure
 
 ```text
 src/main/java/com/innoverse/organiser/
 ├── OrganiserApplication.java
-├── controller/   ActionController, NoteController
+├── config/       UploadConfig (25 MB multipart for audio uploads)
+├── controller/   ActionController, NoteController, TranscriptionController
 ├── model/        ActionItem, ActionPatch, LlmExtraction, NoteRequest, NoteResponse
-├── service/      ActionService, LlmClient, NoteService, PromptTemplates
+├── service/      ActionService, LlmClient, NoteService, OpenAiTranscriptionClient, PromptTemplates
 └── store/        NoteStore
 
 src/main/resources/static/index.html   # single-page frontend
+docker-entrypoint.sh                   # fixes Fly volume permissions before dropping privileges
+Dockerfile                             # multi-stage Java 21 image
+fly.toml                               # app 22122026, /app/data volume mount
 samples/                               # messy note samples
 src/test/resources/golden/             # hand-authored eval expectations
 docs/EVAL.md                           # evaluation write-up

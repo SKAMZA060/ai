@@ -440,6 +440,12 @@
 
     .btn:active { transform: translateY(1px); }
 
+    .btn:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+      transform: none;
+    }
+
     .btn-primary {
       color: #fff;
       background: var(--gradient);
@@ -1096,15 +1102,15 @@
         </div>
         <label class="sr-only" for="notes-input">Note text</label>
         <textarea id="notes-input" placeholder="Paste meeting notes, a voice-note transcript, or anything messy..."></textarea>
-        <p class="input-hint">Paste text, drop a transcript file, or upload a .txt / .srt / .vtt transcript. Press Ctrl/⌘ + Enter to extract.</p>
-        <input type="file" id="transcript-file" accept=".txt,.md,.srt,.vtt,.csv,.log,text/plain" hidden>
+        <p class="input-hint">Paste text, drop a transcript or audio file, or upload an audio recording / .txt / .srt / .vtt transcript. Press Ctrl/⌘ + Enter to extract.</p>
+        <input type="file" id="transcript-file" accept=".txt,.md,.srt,.vtt,.csv,.log,text/plain,audio/*,.mp3,.mp4,.mpeg,.mpga,.m4a,.wav,.webm" hidden>
         <div class="composer-actions">
           <button id="submit-btn" class="btn btn-primary" type="button">
             <span class="btn-spinner" id="submit-spinner" hidden></span>
             <span id="submit-label">Extract actions</span>
             <span class="btn-arrow" aria-hidden="true">→</span>
           </button>
-          <button id="upload-btn" class="btn btn-ghost" type="button" title="Upload a text transcript (.txt, .srt, .vtt)">Upload transcript</button>
+          <button id="upload-btn" class="btn btn-ghost" type="button" title="Upload an audio recording or a text transcript">Upload audio / transcript</button>
           <button id="clear-btn" class="btn btn-ghost" type="button">Clear</button>
           <span id="status" class="status-text" role="status" aria-live="polite"></span>
         </div>
@@ -1248,9 +1254,59 @@
 
   $("transcript-file").addEventListener("change", async (event) => {
     const file = event.target.files && event.target.files[0];
-    if (file) await loadTranscriptFile(file);
+    if (file) await handleSelectedFile(file);
     event.target.value = "";
   });
+
+  const AUDIO_EXTENSIONS = /\.(mp3|mp4|mpeg|mpga|m4a|wav|webm)$/i;
+
+  async function handleSelectedFile(file) {
+    const isAudio = (file.type && file.type.startsWith("audio/")) || AUDIO_EXTENSIONS.test(file.name);
+    if (isAudio) {
+      await transcribeAudioFile(file);
+    } else {
+      await loadTranscriptFile(file);
+    }
+  }
+
+  async function transcribeAudioFile(file) {
+    if (file.size > 25 * 1024 * 1024) {
+      showToast("Audio file is too large (max 25 MB).", true);
+      return;
+    }
+
+    const uploadButton = $("upload-btn");
+    const originalLabel = uploadButton.textContent;
+    uploadButton.disabled = true;
+    uploadButton.textContent = "Transcribing…";
+    showToast("Transcribing " + file.name + "…");
+
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const response = await fetch("/transcribe", { method: "POST", body: form });
+      const text = await response.text();
+      let data;
+      try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+      if (!response.ok) throw new Error((data && data.error) || response.statusText);
+
+      const transcript = (data && data.text) || "";
+      if (!transcript.trim()) throw new Error("The transcription was empty.");
+
+      $("notes-input").value = transcript;
+      $("notes-input").focus();
+      if (transcript.length > 20000) {
+        showToast("Transcribed, but the text exceeds 20,000 characters.", true);
+      } else {
+        showToast("Transcribed " + file.name);
+      }
+    } catch (error) {
+      showToast("Could not transcribe audio: " + error.message, true);
+    } finally {
+      uploadButton.disabled = false;
+      uploadButton.textContent = originalLabel;
+    }
+  }
 
   async function loadTranscriptFile(file) {
     try {
@@ -1281,7 +1337,7 @@
     event.preventDefault();
     notesInput.classList.remove("drag-over");
     const file = event.dataTransfer.files && event.dataTransfer.files[0];
-    if (file) await loadTranscriptFile(file);
+    if (file) await handleSelectedFile(file);
   });
   notesInput.addEventListener("keydown", (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
