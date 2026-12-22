@@ -1,0 +1,23 @@
+{
+  "sampleFile": "notes_03_mixed_dates.txt",
+  "minimumMatchRate": 0.75,
+  "expectedActionItems": [
+    {
+      "task": "Write JSON storage layer",
+      "owner": "Priya",
+      "dueDate": "2027-01-08"
+    },
+    {
+      "task": "Add validation tests for invented due dates",
+      "owner": "me"
+    },
+    {
+      "task": "Email beta testers"
+    },
+    {
+      "task": "Check API costs before sharing link",
+      "owner": "me",
+      "priority": "high"
+    }
+  ]
+}

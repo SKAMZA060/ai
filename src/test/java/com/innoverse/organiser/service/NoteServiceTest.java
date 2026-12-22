@@ -24,19 +24,36 @@ import com.innoverse.organiser.store.NoteStore;
 
 import tools.jackson.databind.ObjectMapper;
 
+/** Unit tests for evidence-verified extraction, retry, failure storage, and note helpers. */
 class NoteServiceTest {
 
 	@TempDir
 	Path tempDir;
 
 	@Test
-	void keepsGroundedFieldsAndDropsInventedOnes() {
+	void keepsVerifiedEvidenceAndDropsUnverifiableFields() {
 		StubLlmClient llm = new StubLlmClient("""
 				{
 				  "summary": "Login fix and report.",
 				  "action_items": [
-				    {"task": "Fix login", "owner": "Alice", "due_date": "2026-12-23", "priority": "high"},
-				    {"task": "Send report", "owner": "Bob", "due_date": "2027-01-30", "priority": "urgent"}
+				    {
+				      "task": "Fix login",
+				      "task_evidence": "Alice will fix login by 2026-12-23",
+				      "owner": "Alice",
+				      "owner_evidence": "Alice will fix login",
+				      "due_date": "2026-12-23",
+				      "due_date_evidence": "by 2026-12-23",
+				      "priority": "high"
+				    },
+				    {
+				      "task": "Send report",
+				      "task_evidence": "Send the report soon",
+				      "owner": "Bob",
+				      "owner_evidence": "Bob",
+				      "due_date": "2027-01-30",
+				      "due_date_evidence": "2027-01-30",
+				      "priority": "urgent"
+				    }
 				  ]
 				}
 				""");
@@ -47,18 +64,102 @@ class NoteServiceTest {
 
 		assertEquals("Login fix and report.", response.summary());
 		assertEquals(2, response.actionItems().size());
+		assertEquals(2, response.warnings().size());
+		assertTrue(response.warnings().stream().anyMatch(w -> w.contains("owner evidence not verifiable")));
+		assertTrue(response.warnings().stream().anyMatch(w -> w.contains("date evidence not verifiable")));
 
 		ActionItem first = response.actionItems().get(0);
 		assertNotNull(first.id());
 		assertEquals("Alice", first.owner());
+		assertEquals("Alice will fix login", first.ownerEvidence());
 		assertEquals("2026-12-23", first.dueDate());
+		assertEquals("by 2026-12-23", first.dueDateEvidence());
+		assertEquals("Alice will fix login by 2026-12-23", first.taskEvidence());
 		assertEquals("high", first.priority());
+		assertEquals(response.id(), first.sourceNoteId());
 		assertFalse(first.done());
 
 		ActionItem second = response.actionItems().get(1);
 		assertNull(second.owner());
+		assertNull(second.ownerEvidence());
 		assertNull(second.dueDate());
-		assertEquals("medium", second.priority());
+		assertNull(second.dueDateEvidence());
+		assertEquals("Send the report soon", second.taskEvidence());
+		assertEquals("high", second.priority());
+		assertEquals(response.id(), second.sourceNoteId());
+	}
+
+	@Test
+	void dropsWholeItemWhenTaskEvidenceIsNotInSource() {
+		StubLlmClient llm = new StubLlmClient("""
+				{"summary":"Plan","action_items":[
+				  {
+				    "task":"Fix login",
+				    "task_evidence":"this quote is not in the note",
+				    "owner":"Alice",
+				    "owner_evidence":"Alice",
+				    "due_date":"2026-12-23",
+				    "due_date_evidence":"2026-12-23",
+				    "priority":"high"
+				  }
+				]}
+				""");
+		NoteService service = service(llm);
+
+		NoteResponse response = service.process(new NoteRequest("Alice will fix login by 2026-12-23."));
+
+		assertTrue(response.actionItems().isEmpty());
+		assertEquals(1, response.warnings().size());
+		assertTrue(response.warnings().get(0).contains("task evidence not verifiable"));
+	}
+
+	@Test
+	void dropsOwnerWhenEvidenceDoesNotSupportName() {
+		StubLlmClient llm = new StubLlmClient("""
+				{"summary":"Plan","action_items":[
+				  {
+				    "task":"Fix login",
+				    "task_evidence":"Alice will fix login",
+				    "owner":"Alice",
+				    "owner_evidence":"fix login",
+				    "due_date":null,
+				    "due_date_evidence":null,
+				    "priority":"medium"
+				  }
+				]}
+				""");
+		NoteService service = service(llm);
+
+		NoteResponse response = service.process(new NoteRequest("Alice will fix login."));
+
+		assertEquals(1, response.actionItems().size());
+		assertNull(response.actionItems().get(0).owner());
+		assertNull(response.actionItems().get(0).ownerEvidence());
+		assertEquals(1, response.warnings().size());
+		assertTrue(response.warnings().get(0).contains("owner evidence does not mention name"));
+	}
+
+	@Test
+	void matchesEvidenceAcrossWhitespaceDifferences() {
+		StubLlmClient llm = new StubLlmClient("""
+				{"summary":"Plan","action_items":[
+				  {
+				    "task":"Fix login",
+				    "task_evidence":"Alice will fix login by 2026-12-23",
+				    "owner":null,
+				    "owner_evidence":null,
+				    "due_date":null,
+				    "due_date_evidence":null,
+				    "priority":"low"
+				  }
+				]}
+				""");
+		NoteService service = service(llm);
+
+		NoteResponse response = service.process(new NoteRequest("Alice will fix login\nby 2026-12-23."));
+
+		assertEquals(1, response.actionItems().size());
+		assertTrue(response.warnings().isEmpty());
 	}
 
 	@Test
@@ -72,7 +173,9 @@ class NoteServiceTest {
 
 		assertEquals("Recovered", response.summary());
 		assertEquals(2, llm.systemPrompts.size());
-		assertTrue(llm.systemPrompts.get(1).contains("Return ONLY one valid JSON object"));
+		assertEquals(PromptTemplates.SYSTEM, llm.systemPrompts.get(0));
+		assertEquals(PromptTemplates.RETRY_SYSTEM, llm.systemPrompts.get(1));
+		assertTrue(llm.systemPrompts.get(1).contains("CRITICAL"));
 	}
 
 	@Test
@@ -91,25 +194,44 @@ class NoteServiceTest {
 	}
 
 	@Test
-	void acceptsRelativeTomorrowDate() {
+	void dropsRelativeDateEvenWhenEvidenceIsGrounded() {
 		String tomorrow = LocalDate.now().plusDays(1).toString();
 		StubLlmClient llm = new StubLlmClient("""
 				{"summary":"Tomorrow plan","action_items":[
-				  {"task":"Send it","owner":"Alice","due_date":"%s","priority":"low"}
+				  {
+				    "task":"Send it",
+				    "task_evidence":"Alice will send it tomorrow",
+				    "owner":"Alice",
+				    "owner_evidence":"Alice",
+				    "due_date":"%s",
+				    "due_date_evidence":"tomorrow",
+				    "priority":"low"
+				  }
 				]}
 				""".formatted(tomorrow));
 		NoteService service = service(llm);
 
 		NoteResponse response = service.process(new NoteRequest("Alice will send it tomorrow."));
 
-		assertEquals(tomorrow, response.actionItems().get(0).dueDate());
+		assertNull(response.actionItems().get(0).dueDate());
+		assertNull(response.actionItems().get(0).dueDateEvidence());
+		assertEquals(1, response.warnings().size());
+		assertTrue(response.warnings().get(0).contains("relative time?"));
 	}
 
 	@Test
-	void acceptsMonthNameDates() {
+	void acceptsMonthNameDateWhenEvidenceMentionsIt() {
 		StubLlmClient llm = new StubLlmClient("""
 				{"summary":"Plan","action_items":[
-				  {"task":"Send report","owner":null,"due_date":"2027-02-03","priority":"medium"}
+				  {
+				    "task":"Send report",
+				    "task_evidence":"Send report by 3 Feb",
+				    "owner":null,
+				    "owner_evidence":null,
+				    "due_date":"2027-02-03",
+				    "due_date_evidence":"3 Feb",
+				    "priority":"medium"
+				  }
 				]}
 				""");
 		NoteService service = service(llm);
@@ -117,6 +239,8 @@ class NoteServiceTest {
 		NoteResponse response = service.process(new NoteRequest("Send report by 3 Feb"));
 
 		assertEquals("2027-02-03", response.actionItems().get(0).dueDate());
+		assertEquals("3 Feb", response.actionItems().get(0).dueDateEvidence());
+		assertTrue(response.warnings().isEmpty());
 	}
 
 	@Test
@@ -148,16 +272,27 @@ class NoteServiceTest {
 
 	@Test
 	void serializesResponseWithSnakeCaseFieldNames() {
-		NoteResponse response = new NoteResponse(
-				"n1",
-				"Summary",
-				List.of(new ActionItem("a1", "Task", "Alice", "2026-12-24", "high", false)));
+		ActionItem item = new ActionItem(
+				"a1", "Task", "source quote", "Alice", "Alice quote",
+				"2026-12-24", "24 Dec quote", "high", false, "n1");
+		NoteResponse response = new NoteResponse("n1", "Summary", List.of(item), List.of("warning"));
 
 		String json = new ObjectMapper().writeValueAsString(response);
 
 		assertTrue(json.contains("\"action_items\""));
 		assertTrue(json.contains("\"due_date\""));
-		assertTrue(json.contains("\"task\""));
+		assertTrue(json.contains("\"taskEvidence\""));
+		assertTrue(json.contains("\"ownerEvidence\""));
+		assertTrue(json.contains("\"dueDateEvidence\""));
+		assertTrue(json.contains("\"sourceNoteId\""));
+		assertTrue(json.contains("\"warnings\""));
+	}
+
+	@Test
+	void promptRequiresEvidenceAndForbidsRelativeDateConversion() {
+		assertTrue(PromptTemplates.SYSTEM.contains("task_evidence"));
+		assertTrue(PromptTemplates.SYSTEM.contains("Do NOT convert relative time phrases"));
+		assertTrue(PromptTemplates.RETRY_SYSTEM.startsWith(PromptTemplates.SYSTEM));
 	}
 
 	private NoteStore serviceStore;

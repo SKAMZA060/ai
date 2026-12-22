@@ -19,16 +19,26 @@ import com.innoverse.organiser.model.NoteResponse;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
+/**
+ * File-backed JSON store for notes and their extracted action items.
+ *
+ * <p>All public operations are synchronized and read/write the whole small JSON
+ * file. This is intentionally simple: the app is single-user, the dataset is tiny,
+ * and restart-safe persistence is more valuable than a database here. The store is
+ * also responsible for replacing immutable {@link ActionItem} records when a
+ * {@code done} flag changes.
+ */
 @Component
 public class NoteStore {
 
 	private final Path file;
 	private final ObjectMapper objectMapper = new ObjectMapper();
 
-	public NoteStore(@Value("${organiser.storage.file:data/notes.json}") String filePath) {
+	public NoteStore(@Value("${organiser.storage.path:data/notes.json}") String filePath) {
 		this.file = Path.of(filePath);
 	}
 
+	/** Appends a successfully processed note and its validated action items. */
 	public synchronized void saveProcessed(String rawText, NoteResponse response) {
 		StoredData data = load();
 		data.notes().add(new StoredNote(
@@ -42,6 +52,10 @@ public class NoteStore {
 		write(data);
 	}
 
+	/**
+	 * Saves the raw note when the LLM or extraction fails, so user input is never lost.
+	 * The note id is supplied by the service so it can be returned in the error response.
+	 */
 	public synchronized void saveFailed(String noteId, String rawText, String error) {
 		StoredData data = load();
 		data.notes().add(new StoredNote(
@@ -55,16 +69,19 @@ public class NoteStore {
 		write(data);
 	}
 
+	/** Returns an immutable snapshot of all stored notes. */
 	public synchronized List<StoredNote> readAll() {
 		return List.copyOf(load().notes());
 	}
 
+	/** Finds one stored note by id (used by the {@code GET /notes/{id}} helper). */
 	public synchronized Optional<StoredNote> find(String noteId) {
 		return load().notes().stream()
 				.filter(note -> noteId.equals(note.id()))
 				.findFirst();
 	}
 
+	/** Finds an action item across all notes without mutating anything. */
 	public synchronized Optional<ActionItem> findAction(String actionId) {
 		return load().notes().stream()
 				.filter(note -> note.actionItems() != null)
@@ -73,6 +90,11 @@ public class NoteStore {
 				.findFirst();
 	}
 
+	/**
+	 * Replaces an action item with a copy whose {@code done} flag changed and persists
+	 * the store. {@link ActionItem} is an immutable record, so replacement (not field
+	 * mutation) is required, and all provenance fields are copied across.
+	 */
 	public synchronized Optional<ActionItem> updateActionDone(String actionId, boolean done) {
 		StoredData data = load();
 		List<StoredNote> notes = new ArrayList<>(data.notes());
@@ -83,7 +105,10 @@ public class NoteStore {
 				ActionItem item = items.get(itemIndex);
 				if (item != null && actionId.equals(item.id())) {
 					ActionItem updated = new ActionItem(
-							item.id(), item.task(), item.owner(), item.dueDate(), item.priority(), done);
+							item.id(), item.task(), item.taskEvidence(),
+							item.owner(), item.ownerEvidence(),
+							item.dueDate(), item.dueDateEvidence(),
+							item.priority(), done, item.sourceNoteId());
 					List<ActionItem> updatedItems = new ArrayList<>(items);
 					updatedItems.set(itemIndex, updated);
 					notes.set(noteIndex, new StoredNote(
@@ -133,6 +158,7 @@ public class NoteStore {
 		}
 	}
 
+	/** Root JSON document: a list of notes with their action items. */
 	@JsonIgnoreProperties(ignoreUnknown = true)
 	public record StoredData(List<StoredNote> notes) {
 
@@ -143,6 +169,10 @@ public class NoteStore {
 		}
 	}
 
+	/**
+	 * One persisted note. {@code status} is {@code processed} or {@code failed};
+	 * raw text is always retained so failures can be retried or inspected later.
+	 */
 	@JsonIgnoreProperties(ignoreUnknown = true)
 	public record StoredNote(
 			String id,

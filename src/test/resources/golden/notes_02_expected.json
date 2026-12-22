@@ -1,0 +1,25 @@
+{
+  "sampleFile": "notes_02_voice_transcript.txt",
+  "minimumMatchRate": 0.6,
+  "expectedActionItems": [
+    {
+      "task": "Send Q1 analytics report to client"
+    },
+    {
+      "task": "Pull numbers for Q1 analytics report",
+      "owner": "Naledi"
+    },
+    {
+      "task": "Email client the draft",
+      "owner": "Speaker 2"
+    },
+    {
+      "task": "Fix calendar sync",
+      "owner": "Speaker 2",
+      "priority": "high"
+    },
+    {
+      "task": "Book venue for workshop"
+    }
+  ]
+}

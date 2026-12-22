@@ -18,6 +18,7 @@ import com.innoverse.organiser.model.ActionPatch;
 import com.innoverse.organiser.model.NoteResponse;
 import com.innoverse.organiser.store.NoteStore;
 
+/** Unit tests for filtering, smart prioritisation, focus view, and done persistence. */
 class ActionServiceTest {
 
 	@TempDir
@@ -46,19 +47,62 @@ class ActionServiceTest {
 	}
 
 	@Test
-	void setDonePersistsAndCanBeReversed() {
+	void setDonePersistsPreservesProvenanceAndCanBeReversed() {
 		NoteStore store = newStore();
 		store.saveProcessed("raw note", new NoteResponse("n1", "Summary", List.of(
-				new ActionItem("a1", "Task", null, null, "medium", false))));
+				new ActionItem("a1", "Task", "raw task quote", "Alice", "Alice",
+						null, null, "medium", false, "n1"))));
 		ActionService service = new ActionService(store);
 
 		ActionItem done = service.setDone("a1", new ActionPatch(true));
 		assertTrue(done.done());
+		assertEquals("raw task quote", done.taskEvidence());
+		assertEquals("Alice", done.ownerEvidence());
+		assertEquals("n1", done.sourceNoteId());
 		assertTrue(new ActionService(newStore()).list("done").stream().anyMatch(item -> "a1".equals(item.id())));
 
 		ActionItem reopened = service.setDone("a1", new ActionPatch(false));
 		assertFalse(reopened.done());
 		assertTrue(new ActionService(newStore()).list("pending").stream().anyMatch(item -> "a1".equals(item.id())));
+	}
+
+	@Test
+	void smartSortRanksUrgencyAndExcludesDoneItems() {
+		NoteStore store = newStore();
+		LocalDate today = LocalDate.now();
+		store.saveProcessed("raw note", new NoteResponse("n1", "Summary", List.of(
+				new ActionItem("a-overdue-low", "Overdue low", null, today.minusDays(1).toString(), "low", false),
+				new ActionItem("a-today-medium", "Today medium", null, today.toString(), "medium", false),
+				new ActionItem("a-soon-low", "Soon low", null, today.plusDays(2).toString(), "low", false),
+				new ActionItem("a-high-nodate", "High no date", null, null, "high", false),
+				new ActionItem("a-medium-nodate", "Medium no date", null, null, "medium", false),
+				new ActionItem("a-low-nodate", "Low no date", null, null, "low", false),
+				new ActionItem("a-done-overdue", "Done overdue", null, today.minusDays(1).toString(), "high", true))));
+		ActionService service = new ActionService(store);
+
+		List<String> ids = service.list(null, "smart", null).stream().map(ActionItem::id).toList();
+
+		assertEquals(List.of("a-overdue-low", "a-today-medium", "a-soon-low",
+				"a-high-nodate", "a-medium-nodate", "a-low-nodate"), ids);
+	}
+
+	@Test
+	void focusViewIncludesOverdueDueTodayAndHighPriorityOnly() {
+		NoteStore store = newStore();
+		LocalDate today = LocalDate.now();
+		store.saveProcessed("raw note", new NoteResponse("n1", "Summary", List.of(
+				new ActionItem("a-overdue-low", "Overdue low", null, today.minusDays(1).toString(), "low", false),
+				new ActionItem("a-today-medium", "Today medium", null, today.toString(), "medium", false),
+				new ActionItem("a-future-low", "Future low", null, today.plusDays(2).toString(), "low", false),
+				new ActionItem("a-high-future", "High future", null, today.plusDays(10).toString(), "high", false),
+				new ActionItem("a-high-nodate", "High no date", null, null, "high", false),
+				new ActionItem("a-medium-nodate", "Medium no date", null, null, "medium", false),
+				new ActionItem("a-done-high", "Done high", null, today.minusDays(1).toString(), "high", true))));
+		ActionService service = new ActionService(store);
+
+		List<String> ids = service.list(null, null, "focus").stream().map(ActionItem::id).toList();
+
+		assertEquals(List.of("a-overdue-low", "a-today-medium", "a-high-future", "a-high-nodate"), ids);
 	}
 
 	@Test

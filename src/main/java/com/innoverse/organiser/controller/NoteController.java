@@ -16,6 +16,14 @@ import org.springframework.web.bind.annotation.RestController;
 import com.innoverse.organiser.model.NoteRequest;
 import com.innoverse.organiser.service.NoteService;
 
+/**
+ * HTTP endpoints for notes.
+ *
+ * <p>{@code POST /notes} processes raw text through the LLM pipeline;
+ * {@code GET /notes} returns slim summaries and {@code GET /notes/{id}} returns one
+ * full stored note for debugging and the Phase 4 frontend. All errors are JSON
+ * objects with an {@code error} field.
+ */
 @RestController
 @RequestMapping("/notes")
 public class NoteController {
@@ -38,6 +46,7 @@ public class NoteController {
 				.orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Note not found")));
 	}
 
+	/** 400 for bad input, 502 when the LLM/extraction fails (raw note is still saved). */
 	@PostMapping
 	public ResponseEntity<?> createNote(@RequestBody NoteRequest request) {
 		try {

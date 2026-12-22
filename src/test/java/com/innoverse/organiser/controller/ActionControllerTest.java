@@ -17,6 +17,7 @@ import com.innoverse.organiser.model.NoteResponse;
 import com.innoverse.organiser.service.ActionService;
 import com.innoverse.organiser.store.NoteStore;
 
+/** Unit tests for JSON error responses and query-parameter handling in ActionController. */
 class ActionControllerTest {
 
 	@TempDir
@@ -29,9 +30,13 @@ class ActionControllerTest {
 				new ActionItem("a1", "Task", null, null, "medium", false))));
 		ActionController controller = new ActionController(new ActionService(store));
 
-		ResponseEntity<?> badFilter = controller.list("nonsense");
+		ResponseEntity<?> badFilter = controller.list("nonsense", null, null);
 		assertEquals(400, badFilter.getStatusCode().value());
 		assertTrue(errorMessage(badFilter).contains("Unknown filter"));
+
+		ResponseEntity<?> focus = controller.list(null, null, "focus");
+		assertEquals(200, focus.getStatusCode().value());
+		assertTrue(focus.getBody() instanceof List<?>);
 
 		ResponseEntity<?> unknownId = controller.patch("missing", new ActionPatch(true));
 		assertEquals(404, unknownId.getStatusCode().value());

@@ -5,11 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+/** Unit tests for the DeepSeek request/response contract; live call is key-gated. */
 class LlmClientTest {
 
 	@Test
@@ -44,6 +46,7 @@ class LlmClientTest {
 	}
 
 	@Test
+	@Tag("eval")
 	void liveDeepSeekHello() {
 		String key = System.getenv("DEEPSEEK_API_KEY");
 		assumeTrue(key != null && !key.isBlank(), "Set DEEPSEEK_API_KEY to run the live DeepSeek test.");

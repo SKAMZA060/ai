@@ -17,6 +17,14 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+/**
+ * Thin client for DeepSeek's OpenAI-compatible Chat Completions endpoint.
+ *
+ * <p>Responsibilities: build the request, attach the API key from configuration,
+ * enforce timeouts, and extract the assistant's text. This client makes exactly one
+ * HTTP attempt per call; retry policy belongs to {@code NoteService}. The API key is
+ * never logged or placed in the request URL.
+ */
 @Component
 public class LlmClient {
 
@@ -38,6 +46,13 @@ public class LlmClient {
 				.build();
 	}
 
+	/**
+	 * Sends a system/user message pair with JSON mode enabled.
+	 *
+	 * @return the raw assistant content (expected to be JSON; the caller parses and validates it)
+	 * @throws LlmException if the key is missing, the network call fails, the response is
+	 *                      non-2xx, or the response body is malformed/empty
+	 */
 	public String complete(String systemPrompt, String userPrompt) {
 		if (apiKey == null || apiKey.isBlank()) {
 			throw new LlmException("DEEPSEEK_API_KEY is not set.");
@@ -65,6 +80,10 @@ public class LlmClient {
 		}
 	}
 
+	/**
+	 * Builds the Chat Completions request body. Package-private so tests can inspect
+	 * the contract without making a network call.
+	 */
 	String buildRequestBody(String systemPrompt, String userPrompt) {
 		Map<String, Object> body = new LinkedHashMap<>();
 		body.put("model", model);
@@ -78,6 +97,10 @@ public class LlmClient {
 		return objectMapper.writeValueAsString(body);
 	}
 
+	/**
+	 * Extracts {@code choices[0].message.content} from a DeepSeek response.
+	 * Package-private for direct unit testing.
+	 */
 	static String extractContent(String responseBody) {
 		try {
 			JsonNode root = new ObjectMapper().readTree(responseBody);
@@ -91,6 +114,7 @@ public class LlmClient {
 		}
 	}
 
+	/** Unchecked failure to obtain model output; caught by {@code NoteService}. */
 	public static class LlmException extends RuntimeException {
 
 		public LlmException(String message) {

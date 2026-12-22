@@ -1,0 +1,27 @@
+{
+  "sampleFile": "notes_01_standup.txt",
+  "minimumMatchRate": 0.75,
+  "expectedActionItems": [
+    {
+      "task": "Add backoff and retry for API rate limit",
+      "owner": "Thabo"
+    },
+    {
+      "task": "Review backoff and retry change",
+      "owner": "Lerato"
+    },
+    {
+      "task": "Send onboarding docs draft",
+      "owner": "Lerato"
+    },
+    {
+      "task": "Update README",
+      "dueDate": "2026-12-23"
+    },
+    {
+      "task": "Look at broken login redirect",
+      "owner": "Sipho",
+      "priority": "high"
+    }
+  ]
+}

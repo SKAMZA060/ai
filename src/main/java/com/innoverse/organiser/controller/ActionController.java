@@ -18,6 +18,14 @@ import com.innoverse.organiser.model.ActionItem;
 import com.innoverse.organiser.model.ActionPatch;
 import com.innoverse.organiser.service.ActionService;
 
+/**
+ * HTTP endpoints for querying and updating action items:
+ * {@code GET /actions} (filter/sort/view) and {@code PATCH /actions/{id}}.
+ *
+ * <p>This is a thin HTTP layer: business rules live in {@code ActionService}.
+ * Errors are returned as JSON objects with an {@code error} field so the frontend
+ * can display them directly: 400 for invalid filter/body, 404 for unknown ids.
+ */
 @RestController
 @RequestMapping("/actions")
 public class ActionController {
@@ -29,15 +37,19 @@ public class ActionController {
 	}
 
 	@GetMapping
-	public ResponseEntity<?> list(@RequestParam(value = "filter", required = false) String filter) {
+	public ResponseEntity<?> list(
+			@RequestParam(value = "filter", required = false) String filter,
+			@RequestParam(value = "sort", required = false) String sort,
+			@RequestParam(value = "view", required = false) String view) {
 		try {
-			List<ActionItem> items = service.list(filter);
+			List<ActionItem> items = service.list(filter, sort, view);
 			return ResponseEntity.ok(items);
 		} catch (IllegalArgumentException e) {
 			return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
 		}
 	}
 
+	/** Toggles done state; returns the updated action or a JSON error response. */
 	@PatchMapping("/{id}")
 	public ResponseEntity<?> patch(@PathVariable String id,
 			@RequestBody(required = false) ActionPatch patch) {

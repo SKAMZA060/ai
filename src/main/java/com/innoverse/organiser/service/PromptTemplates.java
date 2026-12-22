@@ -1,52 +1,60 @@
 package com.innoverse.organiser.service;
 
-import java.time.LocalDate;
-
+/**
+ * Single home for all LLM prompt text.
+ *
+ * <p>Keeping prompts out of controllers and services makes them reviewable and easy
+ * to change. The system prompt defines the exact JSON schema and the evidence
+ * requirement; the retry prompt adds stricter formatting instructions after a parse
+ * failure. Relative time phrases are intentionally forbidden from being converted
+ * into concrete ISO dates so the validator can reject ungrounded dates.
+ */
 public final class PromptTemplates {
 
 	private PromptTemplates() {
 	}
 
-	public static String systemPrompt(LocalDate today) {
-		return """
-				You are a careful note-organising assistant.
-				Extract only information that is clearly present in the user's note.
+	/** Primary system prompt used for every note extraction. */
+	public static final String SYSTEM = """
+			You extract structured data from messy notes. Return ONLY valid JSON
+			matching this schema exactly:
+			{
+			  "summary": "string, 2-3 sentences",
+			  "action_items": [
+			    {
+			      "task": "string",
+			      "task_evidence": "exact quote from the notes",
+			      "owner": "string|null",
+			      "owner_evidence": "exact quote or null",
+			      "due_date": "YYYY-MM-DD|null",
+			      "due_date_evidence": "exact quote or null",
+			      "priority": "high|medium|low"
+			    }
+			  ]
+			}
+			Rules:
+			- For every non-null field (task, owner, due_date), return the
+			  EXACT quote from the notes that justifies it. If no exact quote
+			  justifies a field, set that field AND its evidence to null.
+			- task_evidence is required and MUST be a substring of the notes.
+			- owner_evidence must be a substring that contains the owner's name.
+			- due_date_evidence must be a substring that contains the date (or
+			  the words that unambiguously state it, e.g. '15 January 2027').
+			- Do NOT invent dates or names.
+			- Do NOT convert relative time phrases ('tomorrow', 'next Monday')
+			  into concrete dates. If the date is relative, use null.
+			- priority: 'urgent', 'ASAP', 'must', 'blocker' -> high;
+			  'should', 'important' -> medium; otherwise low.
+			- If there are no action items, return an empty array.
+			""";
 
-				Return one JSON object with this exact shape:
-				{
-				  "summary": "short plain-text summary of the note",
-				  "action_items": [
-				    {
-				      "task": "concrete action to take",
-				      "owner": "person responsible, or null if not stated",
-				      "due_date": "YYYY-MM-DD, or null if no due date is stated",
-				      "priority": "high, medium, or low"
-				    }
-				  ]
-				}
+	/** Stricter system prompt used for the single retry after an invalid response. */
+	public static final String RETRY_SYSTEM = SYSTEM
+			+ "\n\nCRITICAL: Return ONLY valid JSON. No markdown fences, no "
+			+ "preamble, no explanation. Start with { and end with }.";
 
-				Rules:
-				- Respond with valid JSON only. No markdown fences and no extra text.
-				- Do not invent owners, tasks, or dates.
-				- Set "owner" to the exact name or phrase from the note, or null if no owner is stated.
-				- Set "due_date" to YYYY-MM-DD only when the note states a specific date (for example "2026-12-24", "24 Dec", "Jan 15") or a clear upcoming relative date ("today", "tomorrow", or a weekday name).
-				- Resolve relative dates using today's date: %s.
-				- Set "due_date" to null for vague deadlines such as "soon", "next week", or "end of month".
-				- Use "high" only for clearly urgent items (words like urgent, ASAP, blocker, critical); otherwise use "medium" or "low".
-				- Keep the summary to one or two short sentences.
-				- If there are no action items, return an empty "action_items" array.
-				""".formatted(today);
-	}
-
+	/** Builds the user message containing the raw note text. */
 	public static String userPrompt(String noteText) {
-		return "Please extract a summary and action items from this note:\n\n" + noteText;
-	}
-
-	public static String strictRetryPreamble() {
-		return """
-				Your previous reply could not be parsed. Return ONLY one valid JSON object
-				with "summary" and "action_items" as described. Do not include markdown
-				fences or any text outside the JSON object.
-				""";
+		return "Notes:\n\n" + noteText;
 	}
 }

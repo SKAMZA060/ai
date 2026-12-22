@@ -47,7 +47,7 @@ AI failure observed — Jackson 3 boolean record field:
 Open items:
 
 - Put the DeepSeek key in local `src/main/resources/application.properties` (`deepseek.api.key=...`, file is gitignored), then run `./mvnw test -Dtest=LlmClientTest`.
-- Run the 3 samples through `POST /notes` with the key set (`./mvnw test -Dtest=SampleNotesLiveTest`) and record the real extraction results in this log.
+- Run the 3 samples through `POST /notes` with the key set (`./mvnw test -Peval`) and record the real extraction results in this log.
 - Create the first commit (repo structure was renamed from `com.mini.ai` to `com.innoverse.organiser`).
 
 
@@ -92,3 +92,66 @@ already handles the date hallucination case)
   `project` field + a migration for existing notes), C = ask my notes
   (needs an LLM call over stored notes), D = something else.
   MUST decide before Phase 3.
+
+## Phase 3a + Provenance (2026-12-22)
+
+**What changed:**
+- Every `ActionItem` now carries `taskEvidence`, `ownerEvidence`, `dueDateEvidence`, and `sourceNoteId`.
+- Task evidence is mandatory: an item is dropped if its task quote cannot be verified in the source note.
+- Owner and due-date fields are kept only when both the value AND its evidence quote are grounded in the source text.
+- `PromptTemplates` now asks for an exact quote per field and explicitly forbids converting relative dates ("tomorrow", "next Monday") into ISO dates.
+- `NoteResponse` now includes a `warnings` array explaining which fields were dropped.
+
+**Decisions made:**
+- Evidence verification is the trust layer: the LLM can hallucinate a field, but it cannot simultaneously produce a quote that appears in the source and supports that value.
+- `quoteInSource` normalises whitespace and case so minor LLM formatting differences do not cause false rejections.
+- Relative dates are rejected at the prompt level AND at the validator level. Any date that survives must explicitly appear in the note.
+- Smart sort: overdue > due today > due within 7 days > high priority > medium priority > low priority; done items are excluded.
+- `view=focus` = pending items that are overdue, due today, or high priority. It is deliberately narrow.
+- `ActionItem` fields remain camelCase in REST (matching the pasted Phase 3 API shape) while the LLM prompt/schema uses snake_case.
+
+**Verification (2026-12-22):** `./mvnw clean test` -> 25 tests, 0 failures, 2 skipped (live DeepSeek tests need the key). Manual curl checks confirmed evidence fields survive `PATCH`, `?sort=smart` ordering, `?view=focus`, and focus overriding sort.
+
+**AI failure / limitation observed:** Live sample runs have not been executed because `deepseek.api.key` in the local ignored `application.properties` is still the environment placeholder. No warning counts yet; run `./mvnw test -Peval` after adding the key and fill the taxonomy below.
+
+**Open questions / next:**
+- Add B (project grouping) and C (ask my notes), or move on to the eval harness + Phase 4 frontend?
+- Capture warning counts from the 3 samples after live run:
+  - evidence quotes paraphrased -> item/field dropped: ___
+  - relative dates dropped: ___
+  - pure hallucinated date passing both checks: ___
+
+
+## Move 2 — Eval harness (2026-12-22)
+
+**What changed:** added two test layers.
+- `NoteServiceValidationTest`: 7 deterministic mocked-`LlmClient` tests covering valid pass,
+  hallucinated due date, hallucinated owner, unverifiable task evidence, malformed JSON with one
+  retry, double failure storage, and priority normalisation. Runs on every `./mvnw test`.
+- `EvalLiveTest`: opt-in live scoreboard against the 3 samples with golden expectations in
+  `src/test/resources/golden/`. Tagged `eval`; run with `./mvnw test -Peval`. Writes
+  `target/eval-report.txt`.
+- `GoldenFilesTest`: non-LLM sanity check that golden JSON parses and references existing samples.
+- `pom.xml`: Surefire excludes the `eval` tag by default; the `eval` profile clears the exclusion.
+- `NoteStore` storage path is configurable through `organiser.storage.path`; live eval uses
+  `target/eval-notes.json` so it never touches `data/notes.json`.
+- Removed the older `SampleNotesLiveTest` because `EvalLiveTest` now covers the live sample run.
+
+**Decisions made:**
+- Fuzzy task matching (exact, substring, or >=2 shared content tokens) is documented; exact
+  comparison is too brittle for LLM rephrasing. Owner/date/priority checks remain exact.
+- Golden thresholds are per-sample: 75% structured, 60% voice transcript, 75% mixed.
+- Golden fields are optional per item (omitting a field means "do not assert it").
+- Relative dates are left out of golden expectations because the prompt forbids converting them.
+- Live eval is a scoreboard, not a build gate; it is opt-in so normal tests stay fast and free.
+- Key configuration follows the project decision: local ignored `application.properties` rather
+  than `.env`. `EvalLiveTest` checks the configured property and skips when it is blank/placeholder.
+
+**Verification:** `./mvnw test` -> deterministic suite passes with no live LLM calls.
+`./mvnw test -Peval` -> eval profile enables tagged tests; both live tests skip when no key is set.
+
+**Open items:**
+- Add the real key to local `application.properties`, run `./mvnw test -Peval` twice, paste both
+  reports below, and record variance.
+- Adjust golden expectations only if the first real report shows a clear mismatch, and document
+  the change.
