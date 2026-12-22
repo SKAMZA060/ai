@@ -3,164 +3,1177 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AI Organiser</title>
+  <title>AI Organiser — Turn messy notes into clear next steps</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     /*
-     * Phase 4 frontend: a single static page served by Spring Boot.
-     * No framework or build step so the whole UI stays readable in one file.
+     * Phase 4 frontend: one static page served by Spring Boot.
+     * The visual language follows The Innoverse: light, airy, gradient accents,
+     * generous radii and clear hierarchy. No framework or build step.
      */
     :root {
-      --bg: #0f1218; --panel: #171b24; --border: #2a3140;
-      --text: #e6e9ef; --muted: #8b95a7;
-      --accent: #4f8cff; --high: #ff5d5d; --med: #ffb454; --low: #6fcf97;
-      --mark: #f7e26b;
+      --ink: #14162b;
+      --ink-2: #2d3151;
+      --muted: #6f7590;
+      --muted-2: #9297ad;
+      --line: rgba(20, 22, 43, 0.09);
+      --line-strong: rgba(20, 22, 43, 0.14);
+      --surface: rgba(255, 255, 255, 0.82);
+      --bg: #f7f8fe;
+      --purple: #7c5cff;
+      --blue: #4f7cff;
+      --teal: #20c7b6;
+      --gradient: linear-gradient(135deg, #22cdb9 0%, #4f7cff 55%, #8b5cf6 100%);
+      --gradient-soft: linear-gradient(135deg, rgba(34, 205, 185, 0.14), rgba(139, 92, 246, 0.14));
+      --danger: #e5486b;
+      --success: #0f9f7f;
+      --shadow-sm: 0 8px 24px rgba(30, 36, 80, 0.06);
+      --shadow-md: 0 22px 60px rgba(30, 36, 80, 0.10);
     }
+
     * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    [hidden] { display: none !important; }
+
     body {
-      margin: 0; background: var(--bg); color: var(--text);
-      font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background: var(--bg);
+      font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
     }
-    header {
-      padding: 18px 24px; border-bottom: 1px solid var(--border);
-      display: flex; align-items: baseline; gap: 16px;
+
+    .ambient {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        radial-gradient(1000px 600px at 84% -8%, rgba(124, 92, 255, 0.16), transparent 64%),
+        radial-gradient(900px 560px at 4% 18%, rgba(34, 199, 184, 0.14), transparent 62%),
+        radial-gradient(800px 500px at 90% 88%, rgba(79, 124, 255, 0.10), transparent 62%);
     }
-    header h1 { margin: 0; font-size: 18px; }
-    header span { color: var(--muted); font-size: 13px; }
-    main {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 20px;
-      padding: 20px 24px; max-width: 1500px; margin: 0 auto;
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
     }
-    @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
-    section {
-      background: var(--panel); border: 1px solid var(--border);
-      border-radius: 10px; padding: 18px;
+
+    .site-header {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 26px 32px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
     }
-    h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--ink);
+      text-decoration: none;
+    }
+
+    .brand-mark {
+      width: 44px;
+      height: 44px;
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+    }
+
+    .brand-name {
+      display: block;
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-tag {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.02em;
+    }
+
+    .header-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.65);
+      box-shadow: 0 4px 14px rgba(30, 36, 80, 0.04);
+      color: var(--ink-2);
+      font-size: 12px;
+      font-weight: 600;
+      backdrop-filter: blur(10px);
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--teal);
+      box-shadow: 0 0 0 4px rgba(34, 199, 184, 0.16);
+    }
+
+    .page {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 0 32px 48px;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(340px, 0.95fr);
+      gap: 40px;
+      align-items: center;
+      padding: 54px 0 42px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: rgba(124, 92, 255, 0.08);
+      color: #5b4bdc;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .hero h1 {
+      max-width: 720px;
+      margin: 0;
+      font-size: clamp(36px, 4.6vw, 58px);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -0.045em;
+    }
+
+    .gradient-text {
+      background: var(--gradient);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .hero-sub {
+      max-width: 600px;
+      margin: 20px 0 0;
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.7;
+    }
+
+    .hero-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 24px;
+    }
+
+    .feature-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.7);
+      color: var(--ink-2);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .pill-icon { color: var(--purple); font-size: 13px; }
+
+    .hero-visual {
+      position: relative;
+      min-height: 300px;
+      display: grid;
+      place-items: center;
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      opacity: 0.85;
+    }
+
+    .orb-one {
+      width: 260px;
+      height: 260px;
+      right: 20px;
+      top: 10px;
+      background: radial-gradient(circle at 30% 30%, rgba(34, 205, 185, 0.55), rgba(79, 124, 255, 0.18) 55%, transparent 72%);
+    }
+
+    .orb-two {
+      width: 220px;
+      height: 220px;
+      left: 20px;
+      bottom: 0;
+      background: radial-gradient(circle at 65% 35%, rgba(139, 92, 246, 0.45), rgba(79, 124, 255, 0.12) 60%, transparent 75%);
+    }
+
+    .preview-card {
+      position: relative;
+      z-index: 1;
+      width: min(100%, 400px);
+      padding: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.9);
+      box-shadow: var(--shadow-md);
+      backdrop-filter: blur(16px);
+      transform: rotate(-1.2deg);
+    }
+
+    .preview-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .preview-label {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .preview-task {
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.35;
+      letter-spacing: -0.02em;
+    }
+
+    .preview-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .meta-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--teal);
+    }
+
+    .meta-sep { color: var(--muted-2); }
+
+    .preview-quote {
+      margin-top: 18px;
+      padding: 12px 14px;
+      border: 1px solid rgba(124, 92, 255, 0.12);
+      border-radius: 14px;
+      background: #f6f4ff;
+      color: var(--ink-2);
+      font-size: 12.5px;
+      line-height: 1.6;
+    }
+
+    .preview-quote mark {
+      padding: 0 2px;
+      border-radius: 4px;
+      background: linear-gradient(transparent 35%, rgba(34, 205, 185, 0.35) 35%);
+      color: var(--ink);
+    }
+
+    .quote-mark { color: var(--muted-2); }
+
+    .preview-foot {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 11.5px;
+    }
+
+    .verified-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+      gap: 22px;
+      align-items: start;
+    }
+
+    .panel {
+      padding: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      border-radius: 28px;
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
+      backdrop-filter: blur(14px);
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .panel-kicker {
+      margin: 0 0 5px;
+      color: #7365e8;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .panel h2 {
+      margin: 0;
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    .panel-chip,
+    .count-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 7px 11px;
+      border-radius: 999px;
+      background: #f2f1ff;
+      color: #5d4de0;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .count-chip {
+      background: #f1f3fb;
+      color: var(--ink-2);
+    }
+
     textarea {
-      width: 100%; min-height: 180px; resize: vertical;
-      background: var(--bg); color: var(--text);
-      border: 1px solid var(--border); border-radius: 8px;
-      padding: 10px; font: inherit;
+      width: 100%;
+      min-height: 200px;
+      resize: vertical;
+      padding: 16px 18px;
+      border: 1px solid var(--line-strong);
+      border-radius: 18px;
+      outline: none;
+      background: rgba(255, 255, 255, 0.74);
+      color: var(--ink);
+      font: inherit;
+      font-size: 15px;
+      line-height: 1.65;
+      transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
     }
-    button {
-      background: var(--accent); color: white; border: none;
-      border-radius: 8px; padding: 9px 16px; font: inherit;
-      cursor: pointer; font-weight: 600;
-    }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    button.ghost {
-      background: transparent; color: var(--text);
-      border: 1px solid var(--border); font-weight: 400;
-    }
-    .row { display: flex; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
-    select {
-      background: var(--bg); color: var(--text);
-      border: 1px solid var(--border); border-radius: 8px;
-      padding: 8px 10px; font: inherit;
-    }
-    .result { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; }
-    .summary { color: var(--muted); margin-bottom: 10px; }
-    .warnings { margin-top: 10px; padding: 10px; border-radius: 6px;
-      background: rgba(255, 180, 84, 0.08);
-      border: 1px solid rgba(255, 180, 84, 0.3); font-size: 13px; }
-    .warnings strong { color: var(--med); }
-    .warnings ul { margin: 6px 0 0 18px; padding: 0; }
 
-    .action-list { list-style: none; padding: 0; margin: 0; }
-    .action {
-      border: 1px solid var(--border); border-radius: 8px;
-      padding: 10px 12px; margin-bottom: 8px;
-      display: grid; grid-template-columns: auto 1fr auto; gap: 10px;
-      align-items: start; cursor: pointer;
-    }
-    .action:hover { border-color: var(--accent); }
-    .action.done { opacity: 0.5; }
-    .action.done .task { text-decoration: line-through; }
-    .action input[type=checkbox] { margin-top: 3px; }
-    .task { font-weight: 500; }
-    .meta { color: var(--muted); font-size: 12px; margin-top: 4px; }
-    .pill {
-      display: inline-block; padding: 2px 8px; border-radius: 999px;
-      font-size: 11px; font-weight: 600; text-transform: uppercase;
-    }
-    .pill.high    { background: rgba(255, 93, 93, 0.15); color: var(--high); }
-    .pill.medium  { background: rgba(255, 180, 84, 0.15); color: var(--med); }
-    .pill.low     { background: rgba(111, 207, 151, 0.15); color: var(--low); }
-    .pill.overdue { background: rgba(255, 93, 93, 0.2); color: var(--high); }
+    textarea::placeholder { color: #9da3b8; }
 
-    #evidence-panel {
-      margin-top: 20px; padding: 14px; border: 1px solid var(--border);
-      border-radius: 8px; background: var(--bg); display: none;
+    textarea:focus {
+      border-color: rgba(79, 124, 255, 0.55);
+      background: #fff;
+      box-shadow: 0 0 0 4px rgba(79, 124, 255, 0.10);
     }
-    #evidence-panel .label { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
-    #evidence-panel pre {
-      white-space: pre-wrap; word-wrap: break-word; margin: 0;
-      font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace;
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 11px 18px;
+      border: 0;
+      border-radius: 999px;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
     }
-    mark { background: var(--mark); color: #111; padding: 0 2px; border-radius: 2px; }
-    .empty { color: var(--muted); font-size: 13px; padding: 12px 0; }
+
+    .btn:active { transform: translateY(1px); }
+
+    .btn-primary {
+      color: #fff;
+      background: var(--gradient);
+      box-shadow: 0 10px 22px rgba(79, 124, 255, 0.25);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 14px 28px rgba(79, 124, 255, 0.30);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-ghost {
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.65);
+      color: var(--ink-2);
+    }
+
+    .btn-ghost:hover { background: #fff; }
+
+    .btn-arrow { font-size: 16px; line-height: 1; }
+
+    .btn-spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .composer-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .status-text {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .result-card {
+      margin-top: 20px;
+      padding: 18px;
+      border: 1px solid rgba(124, 92, 255, 0.14);
+      border-radius: 20px;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.9), rgba(245, 243, 255, 0.9));
+      box-shadow: 0 10px 30px rgba(30, 36, 80, 0.05);
+      animation: rise 0.35s ease;
+    }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: none; }
+    }
+
+    .result-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .result-head h3 {
+      margin: 0;
+      font-size: 16px;
+      letter-spacing: -0.02em;
+    }
+
+    .result-summary {
+      margin: 0 0 14px;
+      color: var(--ink-2);
+      font-size: 14px;
+      line-height: 1.65;
+    }
+
+    .result-actions { display: grid; gap: 8px; }
+
+    .result-item {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.78);
+    }
+
+    .result-item-task {
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.45;
+    }
+
+    .result-item-meta {
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 11.5px;
+    }
+
+    .warnings {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border: 1px solid rgba(217, 119, 6, 0.22);
+      border-radius: 14px;
+      background: #fff8eb;
+      color: #8a5a15;
+      font-size: 12.5px;
+    }
+
+    .warnings strong {
+      display: block;
+      margin-bottom: 5px;
+      color: #b45309;
+      font-size: 12px;
+    }
+
+    .warnings ul { margin: 0; padding-left: 18px; }
+
+    .board-tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.7);
+      color: var(--ink-2);
+      font-size: 16px;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.2s;
+    }
+
+    .icon-btn:hover {
+      background: #fff;
+      transform: translateY(-1px);
+    }
+
+    .board-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .filter-pill {
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.65);
+      color: var(--ink-2);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .filter-pill:hover {
+      border-color: rgba(79, 124, 255, 0.3);
+      background: #fff;
+    }
+
+    .filter-pill.active {
+      border-color: transparent;
+      color: #fff;
+      background: var(--gradient);
+      box-shadow: 0 8px 18px rgba(79, 124, 255, 0.2);
+    }
+
+    .focus-pill span { font-size: 12px; }
+
+    .switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      width: fit-content;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .switch input {
+      position: absolute;
+      width: 0;
+      height: 0;
+      opacity: 0;
+    }
+
+    .switch-track {
+      width: 36px;
+      height: 20px;
+      padding: 2px;
+      display: flex;
+      align-items: center;
+      border-radius: 999px;
+      background: #d9dced;
+      transition: background 0.2s;
+    }
+
+    .switch-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 2px 5px rgba(20, 22, 43, 0.18);
+      transition: transform 0.2s;
+    }
+
+    .switch input:checked + .switch-track { background: var(--gradient); }
+    .switch input:checked + .switch-track .switch-thumb { transform: translateX(16px); }
+
+    .action-list { display: grid; gap: 10px; }
+
+    .action-card {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 12px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.76);
+      cursor: pointer;
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+    }
+
+    .action-card:hover {
+      border-color: rgba(79, 124, 255, 0.30);
+      background: #fff;
+      box-shadow: 0 8px 22px rgba(30, 36, 80, 0.07);
+      transform: translateY(-1px);
+    }
+
+    .action-card.done {
+      opacity: 0.58;
+      background: rgba(255, 255, 255, 0.45);
+    }
+
+    .action-card.done .task-title { text-decoration: line-through; }
+
+    .check {
+      display: inline-flex;
+      align-items: flex-start;
+      padding-top: 2px;
+      cursor: pointer;
+    }
+
+    .check input {
+      position: absolute;
+      width: 0;
+      height: 0;
+      opacity: 0;
+    }
+
+    .check-ui {
+      width: 20px;
+      height: 20px;
+      display: grid;
+      place-items: center;
+      border: 1.5px solid #c7cce0;
+      border-radius: 7px;
+      background: #fff;
+      transition: all 0.18s ease;
+    }
+
+    .check input:checked + .check-ui {
+      border-color: transparent;
+      background: var(--gradient);
+    }
+
+    .check input:checked + .check-ui::after {
+      content: "";
+      width: 9px;
+      height: 5px;
+      border-left: 2px solid #fff;
+      border-bottom: 2px solid #fff;
+      transform: rotate(-45deg) translateY(-1px);
+    }
+
+    .check input:focus-visible + .check-ui {
+      box-shadow: 0 0 0 4px rgba(79, 124, 255, 0.16);
+    }
+
+    .action-body { min-width: 0; }
+
+    .task-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .task-title {
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.45;
+      letter-spacing: -0.01em;
+    }
+
+    .priority-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .priority-pill.high { background: #fff0f3; color: #c9355a; }
+    .priority-pill.medium { background: #fff6e8; color: #b6680b; }
+    .priority-pill.low { background: #ecfbf7; color: #0e8a71; }
+
+    .action-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 11.5px;
+    }
+
+    .meta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #f3f4fc;
+      color: var(--ink-2);
+      font-weight: 600;
+    }
+
+    .meta-pill.owner { background: #f2f1ff; color: #5a49d6; }
+    .meta-pill.overdue { background: #fff0f3; color: #c9355a; }
+
+    .meta-icon { font-size: 11px; }
+
+    .evidence-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin-left: auto;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: #6872a8;
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .evidence-link .arrow { transition: transform 0.18s ease; }
+    .action-card:hover .evidence-link .arrow { transform: translateX(3px); }
+
+    .empty-state {
+      padding: 36px 20px;
+      border: 1px dashed rgba(20, 22, 43, 0.15);
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.45);
+      text-align: center;
+    }
+
+    .empty-icon {
+      width: 48px;
+      height: 48px;
+      margin: 0 auto 12px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: var(--gradient-soft);
+      color: var(--purple);
+      font-size: 20px;
+    }
+
+    .empty-state h3 { margin: 0 0 6px; font-size: 15px; }
+
+    .empty-state p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      visibility: hidden;
+      opacity: 0;
+      background: rgba(20, 22, 43, 0.22);
+      backdrop-filter: blur(4px);
+      transition: opacity 0.2s ease, visibility 0.2s ease;
+    }
+
+    .drawer-backdrop.open { visibility: visible; opacity: 1; }
+
+    .drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      z-index: 50;
+      width: min(520px, 100%);
+      height: 100%;
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      background: #fff;
+      box-shadow: -24px 0 60px rgba(20, 22, 43, 0.18);
+      transform: translateX(100%);
+      visibility: hidden;
+      transition: transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1), visibility 0.28s ease;
+    }
+
+    .drawer.open { transform: translateX(0); visibility: visible; }
+
+    .drawer-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .drawer-head h2 {
+      margin: 0;
+      font-size: 21px;
+      letter-spacing: -0.03em;
+    }
+
+    .drawer-hint {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .evidence-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #f7f7fd;
+      color: var(--ink-2);
+      font-size: 12px;
+    }
+
+    .evidence-meta .meta-label {
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .evidence-source {
+      flex: 1;
+      overflow: auto;
+      margin: 0;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: #fbfbff;
+      color: var(--ink-2);
+      white-space: pre-wrap;
+      word-break: break-word;
+      font: 13px/1.7 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .evidence-source mark {
+      padding: 0 2px;
+      border-radius: 3px;
+      background: linear-gradient(transparent 30%, rgba(34, 205, 185, 0.38) 30%);
+      color: var(--ink);
+    }
+
+    .site-footer {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 0 32px 34px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .footer-dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--muted-2);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      z-index: 60;
+      padding: 11px 16px;
+      border-radius: 999px;
+      background: var(--ink);
+      color: #fff;
+      box-shadow: 0 12px 30px rgba(20, 22, 43, 0.25);
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transform: translateX(-50%) translateY(12px);
+      transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      visibility: visible;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .toast.error { background: var(--danger); }
+
+    @media (max-width: 1050px) {
+      .hero {
+        grid-template-columns: 1fr;
+        gap: 24px;
+        padding-top: 40px;
+      }
+
+      .hero-visual { min-height: 240px; }
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 640px) {
+      .site-header { padding: 18px 18px 0; }
+      .page { padding: 0 18px 36px; }
+      .hero { padding: 32px 0 28px; }
+      .hero h1 { font-size: 34px; }
+      .panel { padding: 18px; border-radius: 22px; }
+      .task-row { flex-direction: column; }
+      .evidence-link { margin-left: 0; }
+      .site-footer { padding: 0 18px 24px; }
+      .drawer { padding: 20px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
   </style>
 </head>
 <body>
-  <header>
-    <h1>AI Organiser</h1>
-    <span>Notes → summaries + verified action items</span>
+  <div class="ambient" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="AI Organiser home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
+          <defs>
+            <linearGradient id="brandGradient" x1="6" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#22CDB9"/>
+              <stop offset="0.55" stop-color="#4F7CFF"/>
+              <stop offset="1" stop-color="#8B5CF6"/>
+            </linearGradient>
+          </defs>
+          <circle cx="24" cy="24" r="21" fill="url(#brandGradient)" opacity="0.12"/>
+          <path d="M34.5 17.5C31.1 12.4 24.8 10.7 19.6 13.1C14.1 15.6 11.6 21.8 14.2 27C16.8 32.3 23.2 34.5 28.5 31.9C33.2 29.6 32.5 23.2 28.2 21.3C24.1 19.5 19.2 21.6 19.2 25.7" stroke="url(#brandGradient)" stroke-width="3.6" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span class="brand-copy">
+        <span class="brand-name">AI Organiser</span>
+        <span class="brand-tag">Notes → verified actions</span>
+      </span>
+    </a>
+    <div class="header-meta">
+      <span class="header-pill"><span class="pulse-dot"></span>Grounded extraction</span>
+    </div>
   </header>
 
-  <main>
-    <!-- LEFT: paste notes -->
-    <section>
-      <h2>Add notes</h2>
-      <textarea id="notes-input" placeholder="Paste meeting notes, a voice-note transcript, or anything messy..."></textarea>
-      <div class="row">
-        <button id="submit-btn">Process</button>
-        <span id="status" style="color: var(--muted); font-size: 13px;"></span>
+  <main class="page">
+    <section class="hero">
+      <div class="hero-copy">
+        <span class="eyebrow">Your AI chief of staff</span>
+        <h1>Turn messy notes into <span class="gradient-text">clear next steps.</span></h1>
+        <p class="hero-sub">Paste a meeting note, voice transcript or brainstorm. Get a crisp summary, owned action items, and the exact source quote behind every field.</p>
+        <div class="hero-pills">
+          <span class="feature-pill"><span class="pill-icon">✦</span> Summarised</span>
+          <span class="feature-pill"><span class="pill-icon">◎</span> Evidence-backed</span>
+          <span class="feature-pill"><span class="pill-icon">↗</span> Focused</span>
+        </div>
       </div>
-      <div id="result" class="result" style="display: none;">
-        <div id="result-summary" class="summary"></div>
-        <div id="result-actions"></div>
-        <div id="result-warnings"></div>
+      <div class="hero-visual" aria-hidden="true">
+        <div class="orb orb-one"></div>
+        <div class="orb orb-two"></div>
+        <div class="preview-card">
+          <div class="preview-top">
+            <span class="preview-label">Extracted action</span>
+            <span class="priority-pill high">High</span>
+          </div>
+          <div class="preview-task">Send Q1 analytics report to client</div>
+          <div class="preview-meta"><span class="meta-dot"></span> Naledi <span class="meta-sep">•</span> due Jan 15</div>
+          <div class="preview-quote"><span class="quote-mark">“</span><mark>Naledi is going to pull the numbers</mark><span class="quote-mark">”</span></div>
+          <div class="preview-foot"><span class="verified-dot"></span> quote verified in source note</div>
+        </div>
       </div>
     </section>
 
-    <!-- RIGHT: action list -->
-    <section>
-      <h2>Action items</h2>
-      <div class="row">
-        <select id="filter">
-          <option value="all">All</option>
-          <option value="pending">Pending</option>
-          <option value="due">Due</option>
-          <option value="overdue">Overdue</option>
-          <option value="done">Done</option>
-          <option value="focus">🎯 Today's focus</option>
-        </select>
-        <label style="color: var(--muted); font-size: 13px;">
-          <input type="checkbox" id="smart-sort"> Smart sort
-        </label>
-        <button class="ghost" id="refresh-btn">Refresh</button>
-      </div>
-      <ul id="action-list" class="action-list"></ul>
-      <div id="evidence-panel">
-        <div class="label">Source note (evidence highlighted)</div>
-        <pre id="evidence-source"></pre>
-      </div>
+    <section class="workspace" aria-label="AI Organiser workspace">
+      <section class="panel composer-panel">
+        <div class="panel-head">
+          <div>
+            <p class="panel-kicker">Capture</p>
+            <h2>Drop in a messy note</h2>
+          </div>
+          <span class="panel-chip">DeepSeek</span>
+        </div>
+        <label class="sr-only" for="notes-input">Note text</label>
+        <textarea id="notes-input" placeholder="Paste meeting notes, a voice-note transcript, or anything messy..."></textarea>
+        <div class="composer-actions">
+          <button id="submit-btn" class="btn btn-primary" type="button">
+            <span class="btn-spinner" id="submit-spinner" hidden></span>
+            <span id="submit-label">Extract actions</span>
+            <span class="btn-arrow" aria-hidden="true">→</span>
+          </button>
+          <button id="clear-btn" class="btn btn-ghost" type="button">Clear</button>
+          <span id="status" class="status-text" role="status" aria-live="polite"></span>
+        </div>
+
+        <div id="result" class="result-card" hidden>
+          <div class="result-head">
+            <div>
+              <p class="panel-kicker">Result</p>
+              <h3>Here’s what I found</h3>
+            </div>
+            <span id="result-count" class="count-chip">0 actions</span>
+          </div>
+          <p id="result-summary" class="result-summary"></p>
+          <div id="result-actions" class="result-actions"></div>
+          <div id="result-warnings"></div>
+        </div>
+      </section>
+
+      <section class="panel board-panel">
+        <div class="panel-head">
+          <div>
+            <p class="panel-kicker">Organise</p>
+            <h2>Action board</h2>
+          </div>
+          <div class="board-tools">
+            <span id="action-count" class="count-chip">0</span>
+            <button id="refresh-btn" class="icon-btn" type="button" aria-label="Refresh actions" title="Refresh actions">↻</button>
+          </div>
+        </div>
+
+        <div class="board-controls">
+          <div class="filter-pills" id="filter-pills" role="group" aria-label="Filter actions">
+            <button class="filter-pill active" data-filter="all" type="button">All</button>
+            <button class="filter-pill" data-filter="pending" type="button">Pending</button>
+            <button class="filter-pill" data-filter="due" type="button">Due</button>
+            <button class="filter-pill" data-filter="overdue" type="button">Overdue</button>
+            <button class="filter-pill" data-filter="done" type="button">Done</button>
+            <button class="filter-pill focus-pill" data-filter="focus" type="button"><span aria-hidden="true">✦</span> Focus</button>
+          </div>
+          <label class="switch" title="Sort by urgency">
+            <input type="checkbox" id="smart-sort">
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+            <span class="switch-label">Smart sort</span>
+          </label>
+        </div>
+
+        <div id="action-list" class="action-list" aria-live="polite"></div>
+      </section>
     </section>
   </main>
 
+  <footer class="site-footer">
+    <span>Built for notes that refuse to stay tidy.</span>
+    <span class="footer-dot"></span>
+    <span>Every extracted field is checked against the source.</span>
+  </footer>
+
+  <div id="drawer-backdrop" class="drawer-backdrop"></div>
+  <aside id="evidence-drawer" class="drawer" aria-hidden="true" aria-labelledby="drawer-title">
+    <div class="drawer-head">
+      <div>
+        <p class="panel-kicker">Provenance</p>
+        <h2 id="drawer-title">Source evidence</h2>
+      </div>
+      <button id="drawer-close" class="icon-btn" type="button" aria-label="Close evidence">✕</button>
+    </div>
+    <div id="evidence-meta" class="evidence-meta"></div>
+    <p class="drawer-hint">Highlighted text is the exact quote the model cited.</p>
+    <pre id="evidence-source" class="evidence-source"></pre>
+  </aside>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
 <script>
   /*
-   * API contract used by this page (matches the Spring controllers):
+   * API contract used by this page:
    *   POST /notes               -> { id, summary, action_items, warnings }
    *   GET  /actions?filter=...  -> [ActionItem]
    *   PATCH /actions/{id}       -> { done: true|false }
    *   GET  /notes/{id}          -> { id, raw_text, summary, action_items, ... }
-   * Evidence fields on ActionItem are taskEvidence / ownerEvidence / dueDateEvidence
-   * and sourceNoteId. due_date and raw_text are snake_case because they match the
-   * JSON schema used by the prompt.
+   *
+   * action_items / due_date / raw_text are snake_case because they match the
+   * backend JSON contract. Provenance fields (taskEvidence, ownerEvidence,
+   * dueDateEvidence, sourceNoteId) are camelCase.
    */
   const $ = (id) => document.getElementById(id);
   const currentActions = new Map();
+  let activeFilter = "all";
+  let toastTimer;
 
   async function api(path, opts = {}) {
     const res = await fetch(path, {
@@ -174,67 +1187,112 @@
     return data;
   }
 
-  // ---- Submit notes ----
+  function setProcessing(isProcessing) {
+    $("submit-btn").disabled = isProcessing;
+    $("submit-spinner").hidden = !isProcessing;
+    $("submit-label").textContent = isProcessing ? "Extracting…" : "Extract actions";
+    $("status").textContent = isProcessing ? "Reading note and checking evidence…" : "";
+  }
+
   $("submit-btn").addEventListener("click", async () => {
     const text = $("notes-input").value.trim();
-    if (!text) return;
-    $("submit-btn").disabled = true;
-    $("status").textContent = "Processing...";
+    if (!text) {
+      showToast("Add some note text first.");
+      $("notes-input").focus();
+      return;
+    }
+
+    setProcessing(true);
     try {
-      const response = await api("/notes", { method: "POST", body: JSON.stringify({ text }) });
+      const response = await api("/notes", {
+        method: "POST",
+        body: JSON.stringify({ text }),
+      });
       renderResult(response);
       await loadActions();
-      $("status").textContent = "";
     } catch (error) {
-      $("status").textContent = "Error: " + error.message;
+      showToast("Could not process note: " + error.message, true);
     } finally {
-      $("submit-btn").disabled = false;
+      setProcessing(false);
     }
+  });
+
+  $("clear-btn").addEventListener("click", () => {
+    $("notes-input").value = "";
+    $("notes-input").focus();
   });
 
   function renderResult(response) {
     const items = response.action_items || [];
-    $("result").style.display = "block";
+    $("result").hidden = false;
     $("result-summary").textContent = response.summary || "(no summary)";
-    $("result-actions").innerHTML =
-      `<div style="color: var(--muted); font-size: 13px; margin-bottom: 6px;">
-        ${items.length} action item${items.length === 1 ? "" : "s"} extracted
-      </div>` + items.map(actionItemHTML).join("");
+    $("result-count").textContent = `${items.length} action${items.length === 1 ? "" : "s"}`;
+    $("result-actions").innerHTML = items.map(resultItemHTML).join("");
+    $("result-warnings").innerHTML = renderWarnings(response.warnings);
     rememberActions(items);
-    attachActionHandlers();
-
-    if (response.warnings && response.warnings.length) {
-      $("result-warnings").innerHTML = `<div class="warnings">
-        <strong>${response.warnings.length} validator warning${response.warnings.length === 1 ? "" : "s"}</strong>
-        <ul>${response.warnings.map(w => `<li>${escapeHTML(w)}</li>`).join("")}</ul>
-      </div>`;
-    } else {
-      $("result-warnings").innerHTML = "";
-    }
   }
 
-  // ---- Actions list ----
+  function resultItemHTML(item) {
+    const meta = [];
+    if (item.owner) meta.push(`👤 ${escapeHTML(item.owner)}`);
+    if (item.due_date) meta.push(`📅 ${escapeHTML(item.due_date)}`);
+    return `<div class="result-item">
+      <div>
+        <div class="result-item-task">${escapeHTML(item.task)}</div>
+        <div class="result-item-meta">${meta.join(" · ") || "No owner or due date stated"}</div>
+      </div>
+      ${priorityPill(item.priority)}
+    </div>`;
+  }
+
+  function renderWarnings(warnings) {
+    if (!warnings || !warnings.length) return "";
+    return `<div class="warnings">
+      <strong>${warnings.length} validator warning${warnings.length === 1 ? "" : "s"}</strong>
+      <ul>${warnings.map((warning) => `<li>${escapeHTML(warning)}</li>`).join("")}</ul>
+    </div>`;
+  }
+
   async function loadActions() {
-    const filter = $("filter").value;
-    const smart = $("smart-sort").checked;
     const params = new URLSearchParams();
-    if (filter === "focus") params.set("view", "focus");
-    else params.set("filter", filter);
-    if (smart) params.set("sort", "smart");
+    if (activeFilter === "focus") params.set("view", "focus");
+    else params.set("filter", activeFilter);
+    if ($("smart-sort").checked) params.set("sort", "smart");
 
     try {
       const items = await api("/actions?" + params.toString());
       rememberActions(items);
+      $("action-count").textContent = String(items.length);
       const list = $("action-list");
       if (!items.length) {
-        list.innerHTML = `<div class="empty">No action items yet. Add some notes on the left.</div>`;
+        list.innerHTML = emptyStateHTML();
         return;
       }
       list.innerHTML = items.map(actionItemHTML).join("");
-      attachActionHandlers();
     } catch (error) {
-      $("action-list").innerHTML = `<div class="empty">Error: ${escapeHTML(error.message)}</div>`;
+      $("action-list").innerHTML = `<div class="empty-state">
+        <div class="empty-icon">!</div>
+        <h3>Could not load actions</h3>
+        <p>${escapeHTML(error.message)}</p>
+      </div>`;
     }
+  }
+
+  function emptyStateHTML() {
+    const copy = {
+      all: ["Nothing on the board yet", "Paste a note on the left and extracted actions will land here."],
+      pending: ["You’re all clear", "No pending actions in this view."],
+      due: ["No dated actions", "No pending items have a due date."],
+      overdue: ["Nothing overdue", "You’re ahead of schedule."],
+      done: ["Nothing completed yet", "Tick an action to see it here."],
+      focus: ["No focus items", "Nothing overdue, due today or high priority."],
+    };
+    const [title, text] = copy[activeFilter] || copy.all;
+    return `<div class="empty-state">
+      <div class="empty-icon">✦</div>
+      <h3>${title}</h3>
+      <p>${text}</p>
+    </div>`;
   }
 
   function rememberActions(items) {
@@ -244,102 +1302,169 @@
   }
 
   function actionItemHTML(item) {
-    const priority = ["high", "medium", "low"].includes(item.priority) ? item.priority : "low";
+    const priority = normalizePriority(item.priority);
     const overdue = !item.done && item.due_date && item.due_date < localTodayISO();
-    const owner = item.owner ? `👤 ${escapeHTML(item.owner)}` : "";
-    const due = item.due_date
-      ? ` · 📅 ${escapeHTML(item.due_date)}${overdue ? ' <span class="pill overdue">overdue</span>' : ""}`
+    const owner = item.owner
+      ? `<span class="meta-pill owner"><span class="meta-icon">◉</span>${escapeHTML(item.owner)}</span>`
       : "";
-    return `<li class="action ${item.done ? "done" : ""}" data-id="${escapeHTML(item.id)}" data-note="${escapeHTML(item.sourceNoteId || "")}">
-      <input type="checkbox" ${item.done ? "checked" : ""} data-action-id="${escapeHTML(item.id)}">
-      <div>
-        <div class="task">${escapeHTML(item.task)}</div>
-        <div class="meta">
-          ${owner}${due}
-          · <span class="pill ${priority}">${priority}</span>
+    const due = item.due_date
+      ? `<span class="meta-pill${overdue ? " overdue" : ""}"><span class="meta-icon">◷</span>${escapeHTML(item.due_date)}${overdue ? " · overdue" : ""}</span>`
+      : "";
+    const evidence = item.sourceNoteId
+      ? `<button class="evidence-link" type="button" data-evidence-id="${escapeHTML(item.id)}" data-evidence-note="${escapeHTML(item.sourceNoteId)}">View source <span class="arrow" aria-hidden="true">→</span></button>`
+      : "";
+
+    return `<article class="action-card${item.done ? " done" : ""}" data-id="${escapeHTML(item.id)}" data-note="${escapeHTML(item.sourceNoteId || "")}">
+      <label class="check" title="Mark as ${item.done ? "not done" : "done"}">
+        <input type="checkbox" data-action-id="${escapeHTML(item.id)}" ${item.done ? "checked" : ""} aria-label="Mark ${escapeHTML(item.task)} as ${item.done ? "not done" : "done"}">
+        <span class="check-ui"></span>
+      </label>
+      <div class="action-body">
+        <div class="task-row">
+          <div class="task-title">${escapeHTML(item.task)}</div>
+          ${priorityPill(priority)}
         </div>
+        <div class="action-meta">${owner}${due}${evidence}</div>
       </div>
-    </li>`;
+    </article>`;
   }
 
-  function attachActionHandlers() {
-    document.querySelectorAll("input[data-action-id]").forEach(checkbox => {
-      checkbox.addEventListener("click", async (event) => {
-        event.stopPropagation();
-        const id = checkbox.dataset.actionId;
-        try {
-          await api(`/actions/${encodeURIComponent(id)}`, {
-            method: "PATCH",
-            body: JSON.stringify({ done: checkbox.checked }),
-          });
-          await loadActions();
-        } catch (error) {
-          alert("Failed: " + error.message);
-          await loadActions();
-        }
+  function normalizePriority(priority) {
+    return ["high", "medium", "low"].includes(priority) ? priority : "low";
+  }
+
+  function priorityPill(priority) {
+    const normalized = normalizePriority(priority);
+    return `<span class="priority-pill ${normalized}">${normalized}</span>`;
+  }
+
+  $("action-list").addEventListener("change", async (event) => {
+    const input = event.target.closest("input[data-action-id]");
+    if (!input) return;
+
+    const id = input.dataset.actionId;
+    try {
+      await api(`/actions/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ done: input.checked }),
       });
-    });
+      showToast(input.checked ? "Marked as done." : "Reopened.");
+      await loadActions();
+    } catch (error) {
+      showToast("Could not update action: " + error.message, true);
+      await loadActions();
+    }
+  });
 
-    document.querySelectorAll(".action").forEach(item => {
-      item.addEventListener("click", () => showEvidence(item.dataset.id, item.dataset.note));
-    });
-  }
-
-  // ---- Evidence drawer ----
-  let currentEvidenceActionId = null;
-
-  async function showEvidence(actionId, noteId) {
-    if (currentEvidenceActionId === actionId && $("evidence-panel").style.display === "block") {
-      $("evidence-panel").style.display = "none";
-      currentEvidenceActionId = null;
+  $("action-list").addEventListener("click", (event) => {
+    const evidenceButton = event.target.closest(".evidence-link");
+    if (evidenceButton) {
+      event.stopPropagation();
+      openEvidence(evidenceButton.dataset.evidenceId, evidenceButton.dataset.evidenceNote);
       return;
     }
 
-    try {
-      if (!noteId) {
-        throw new Error("This action has no source note.");
-      }
-      const note = await api(`/notes/${encodeURIComponent(noteId)}`);
-      const action = await findAction(actionId);
-      const raw = note.raw_text || "";
-      const highlights = [
-        action && action.taskEvidence,
-        action && action.ownerEvidence,
-        action && action.dueDateEvidence,
-      ].filter(quote => quote && quote.length > 0);
-      $("evidence-source").innerHTML = highlightQuotes(raw, highlights);
-      $("evidence-panel").style.display = "block";
-      currentEvidenceActionId = actionId;
-    } catch (error) {
-      $("evidence-panel").style.display = "block";
-      $("evidence-source").textContent = "Could not load source: " + error.message;
-    }
-  }
+    const card = event.target.closest(".action-card");
+    if (!card || event.target.closest(".check")) return;
+    openEvidence(card.dataset.id, card.dataset.note);
+  });
+
+  $("filter-pills").addEventListener("click", (event) => {
+    const pill = event.target.closest(".filter-pill");
+    if (!pill) return;
+
+    activeFilter = pill.dataset.filter;
+    document.querySelectorAll(".filter-pill").forEach((button) => {
+      button.classList.toggle("active", button === pill);
+    });
+    loadActions();
+  });
+
+  $("smart-sort").addEventListener("change", loadActions);
+  $("refresh-btn").addEventListener("click", async () => {
+    await loadActions();
+    showToast("Refreshed.");
+  });
 
   async function findAction(actionId) {
     if (currentActions.has(actionId)) {
       return currentActions.get(actionId);
     }
-    // The action may be hidden by the current filter; fall back to the full list.
     const items = await api("/actions?filter=all");
     rememberActions(items);
     return currentActions.get(actionId) || null;
   }
 
+  function openEvidence(actionId, noteId) {
+    if (!noteId) {
+      showToast("This action has no source note.", true);
+      return;
+    }
+
+    openDrawer();
+    const cached = currentActions.get(actionId);
+    $("evidence-meta").innerHTML = cached
+      ? `<span class="meta-label">Action</span><span>${escapeHTML(cached.task)}</span>`
+      : `<span class="meta-label">Loading…</span>`;
+    $("evidence-source").textContent = "Loading source note…";
+
+    Promise.all([
+      api(`/notes/${encodeURIComponent(noteId)}`),
+      findAction(actionId),
+    ]).then(([note, action]) => {
+      const raw = note.raw_text || "";
+      const highlights = [
+        action && action.taskEvidence,
+        action && action.ownerEvidence,
+        action && action.dueDateEvidence,
+      ].filter((quote) => quote && quote.length > 0);
+      $("evidence-source").innerHTML = highlightQuotes(raw, highlights);
+      $("evidence-meta").innerHTML = action
+        ? `<span class="meta-label">Action</span><span>${escapeHTML(action.task)}</span>`
+        : "";
+    }).catch((error) => {
+      $("evidence-source").textContent = "Could not load source: " + error.message;
+    });
+  }
+
+  function openDrawer() {
+    $("drawer-backdrop").classList.add("open");
+    $("evidence-drawer").classList.add("open");
+    $("evidence-drawer").setAttribute("aria-hidden", "false");
+    document.body.style.overflow = "hidden";
+  }
+
+  function closeDrawer() {
+    $("drawer-backdrop").classList.remove("open");
+    $("evidence-drawer").classList.remove("open");
+    $("evidence-drawer").setAttribute("aria-hidden", "true");
+    document.body.style.overflow = "";
+  }
+
+  $("drawer-close").addEventListener("click", closeDrawer);
+  $("drawer-backdrop").addEventListener("click", closeDrawer);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeDrawer();
+  });
+
   /**
-   * Escapes the note first, then wraps the first case-insensitive occurrence of
-   * each evidence quote in a <mark>. Quotes are escaped before building the regex
-   * so they cannot inject HTML or regex syntax.
+   * Escapes the note first, then wraps each matching evidence quote in a <mark>.
+   * Longer quotes are tried first and all quotes share one regex pass, so an
+   * owner quote that sits inside a task quote cannot create nested <mark> tags.
+   * Quotes are escaped before building the regex so they cannot inject HTML or
+   * regex syntax.
    */
   function highlightQuotes(raw, quotes) {
-    let output = escapeHTML(raw);
-    for (const quote of quotes) {
-      const escapedQuote = escapeHTML(quote);
-      if (!escapedQuote) continue;
-      const pattern = escapedQuote.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      output = output.replace(new RegExp(pattern, "i"), match => `<mark>${match}</mark>`);
-    }
-    return output;
+    const unique = [...new Set(
+      quotes.map((quote) => escapeHTML(quote)).filter(Boolean)
+    )].sort((left, right) => right.length - left.length);
+
+    if (!unique.length) return escapeHTML(raw);
+
+    const pattern = unique
+      .map((quote) => quote.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+      .join("|");
+    return escapeHTML(raw).replace(new RegExp(pattern, "gi"), (match) => `<mark>${match}</mark>`);
   }
 
   function localTodayISO() {
@@ -351,15 +1476,23 @@
   }
 
   function escapeHTML(value) {
-    return String(value).replace(/[&<>"']/g, character => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    return String(value).replace(/[&<>"']/g, (character) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
     }[character]));
   }
 
-  // ---- Wire up controls ----
-  $("filter").addEventListener("change", loadActions);
-  $("smart-sort").addEventListener("change", loadActions);
-  $("refresh-btn").addEventListener("click", loadActions);
+  function showToast(message, isError = false) {
+    const toast = $("toast");
+    toast.textContent = message;
+    toast.classList.toggle("error", isError);
+    toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove("show"), 3200);
+  }
 
   // Load existing actions on page open.
   loadActions();

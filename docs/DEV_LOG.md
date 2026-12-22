@@ -295,3 +295,11 @@ planner could not select a builder.
   never enter the image.
 - DeepSeek configuration is provided on Fly.io through `DEEPSEEK_API_KEY` and optionally
   `DEEPSEEK_MODEL`.
+
+**UI redesign (2026-12-22):** replaced the dark utility-style page with a light,
+Innoverse-inspired interface: gradient brand mark, soft lavender/teal ambient
+background, airy glass panels, gradient primary actions, pill filters, custom
+checkbox, styled action cards, evidence drawer, toast feedback and responsive
+layout. Kept the same API contract and all existing behavior. During browser
+testing I also fixed nested `<mark>` tags in evidence highlighting by matching
+unique quotes in one longest-first regex pass.
