@@ -56,7 +56,7 @@ class LlmClientTest {
 		assumeTrue(key != null && !key.isBlank(),
 				"Set deepseek.api.key in local application.properties (or DEEPSEEK_API_KEY) to run the live test.");
 
-		LlmClient client = new LlmClient(key, System.getenv().getOrDefault("DEEPSEEK_MODEL", "deepseek-flash"));
+		LlmClient client = new LlmClient(key, configuredModel());
 		String reply = client.complete(
 				"You are a concise assistant. Return a JSON object.",
 				"Return {\"message\":\"hello\"}.");
@@ -74,19 +74,44 @@ class LlmClientTest {
 		if (envKey != null && !envKey.isBlank()) {
 			return envKey;
 		}
-		try (InputStream input = LlmClientTest.class.getClassLoader()
-				.getResourceAsStream("application.properties")) {
-			if (input != null) {
-				Properties properties = new Properties();
-				properties.load(input);
-				String value = properties.getProperty("deepseek.api.key");
-				if (value != null && !value.isBlank() && !value.startsWith("${")) {
-					return value;
-				}
-			}
-		} catch (IOException ignored) {
-			// fall through and let the assumption skip the live test
+		String propertyKey = configProperty("DEEPSEEK_API_KEY");
+		if (propertyKey != null && !propertyKey.isBlank() && !propertyKey.startsWith("${")) {
+			return propertyKey;
+		}
+		String legacyKey = configProperty("deepseek.api.key");
+		if (legacyKey != null && !legacyKey.isBlank() && !legacyKey.startsWith("${")) {
+			return legacyKey;
 		}
 		return null;
+	}
+
+	private static String configuredModel() {
+		String envModel = System.getenv("DEEPSEEK_MODEL");
+		if (envModel != null && !envModel.isBlank()) {
+			return envModel;
+		}
+		String propertyModel = configProperty("DEEPSEEK_MODEL");
+		if (propertyModel != null && !propertyModel.isBlank() && !propertyModel.startsWith("${")) {
+			return propertyModel;
+		}
+		String legacyModel = configProperty("deepseek.model");
+		if (legacyModel != null && !legacyModel.isBlank() && !legacyModel.startsWith("${")) {
+			return legacyModel;
+		}
+		return "deepseek-flash";
+	}
+
+	private static String configProperty(String name) {
+		try (InputStream input = LlmClientTest.class.getClassLoader()
+				.getResourceAsStream("application.properties")) {
+			if (input == null) {
+				return null;
+			}
+			Properties properties = new Properties();
+			properties.load(input);
+			return properties.getProperty(name);
+		} catch (IOException ignored) {
+			return null;
+		}
 	}
 }

@@ -39,12 +39,23 @@ The `eval` Maven profile removes the Surefire `eval` tag exclusion. The live tes
 skipped automatically if no DeepSeek key is configured.
 
 ### Configuration
-The API key goes in the local, gitignored `src/main/resources/application.properties`:
+Set the key as a Fly.io-style environment variable (recommended, and what production uses):
+
+```bash
+export DEEPSEEK_API_KEY=your-key-here
+export DEEPSEEK_MODEL=deepseek-flash   # optional, defaults to deepseek-flash
+```
+
+For local runs, the same values can also live in the local, gitignored
+`src/main/resources/application.properties`:
 
 ```properties
 deepseek.api.key=your-key-here
 deepseek.model=deepseek-flash
 ```
+
+The application checks `DEEPSEEK_API_KEY` / `DEEPSEEK_MODEL` first and falls back to
+`deepseek.api.key` / `deepseek.model`.
 
 `EvalLiveTest` overrides `organiser.storage.path=target/eval-notes.json`, so a live run never
 mutates the real `data/notes.json`.
@@ -80,6 +91,6 @@ expected item:
 ### Reproducing
 ```bash
 ./mvnw test          # fast, deterministic, no key
-./mvnw test -Peval   # live scoreboard (needs deepseek.api.key; costs a few cents)
+./mvnw test -Peval   # live scoreboard (needs DEEPSEEK_API_KEY; costs a few cents)
 cat target/eval-report.txt
 ```

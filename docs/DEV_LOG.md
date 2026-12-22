@@ -273,3 +273,9 @@ before being wrapped in `<mark>`.
 paste → Process → action list → checkbox done → filter change → click action → evidence panel
 with source note and yellow highlights. Seeded test storage was removed afterwards.
 
+
+**Configuration update (2026-12-22):** Fly.io deployment uses environment variables, not
+files. `LlmClient` now reads `DEEPSEEK_API_KEY` and `DEEPSEEK_MODEL` first (standard
+uppercase underscore names for `fly secrets set`) and falls back to the local gitignored
+`deepseek.api.key` / `deepseek.model` properties. Local development still works unchanged;
+production can set `fly secrets set DEEPSEEK_API_KEY=... DEEPSEEK_MODEL=deepseek-flash`.

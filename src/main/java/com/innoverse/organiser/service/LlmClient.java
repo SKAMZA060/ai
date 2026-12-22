@@ -24,6 +24,10 @@ import tools.jackson.databind.ObjectMapper;
  * enforce timeouts, and extract the assistant's text. This client makes exactly one
  * HTTP attempt per call; retry policy belongs to {@code NoteService}. The API key is
  * never logged or placed in the request URL.
+ *
+ * <p>Configuration prefers Fly.io-style environment variables
+ * ({@code DEEPSEEK_API_KEY}, {@code DEEPSEEK_MODEL}) and falls back to the local
+ * gitignored {@code deepseek.api.key} / {@code deepseek.model} properties.
  */
 @Component
 public class LlmClient {
@@ -37,8 +41,8 @@ public class LlmClient {
 	private final ObjectMapper objectMapper = new ObjectMapper();
 
 	public LlmClient(
-			@Value("${deepseek.api.key:}") String apiKey,
-			@Value("${deepseek.model:deepseek-flash}") String model) {
+			@Value("${DEEPSEEK_API_KEY:${deepseek.api.key:}}") String apiKey,
+			@Value("${DEEPSEEK_MODEL:${deepseek.model:deepseek-flash}}") String model) {
 		this.apiKey = apiKey;
 		this.model = model == null || model.isBlank() ? DEFAULT_MODEL : model;
 		this.httpClient = HttpClient.newBuilder()

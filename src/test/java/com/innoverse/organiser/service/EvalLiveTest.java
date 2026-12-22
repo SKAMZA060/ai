@@ -44,7 +44,7 @@ class EvalLiveTest {
 	@Autowired
 	NoteService service;
 
-	@Value("${deepseek.api.key:}")
+	@Value("${DEEPSEEK_API_KEY:${deepseek.api.key:}}")
 	private String configuredKey;
 
 	private final ObjectMapper mapper = new ObjectMapper();
