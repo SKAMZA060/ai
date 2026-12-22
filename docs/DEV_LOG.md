@@ -155,3 +155,110 @@ already handles the date hallucination case)
   reports below, and record variance.
 - Adjust golden expectations only if the first real report shows a clear mismatch, and document
   the change.
+
+
+**Live eval — run 1 (2026-12-22):**
+```
+Sample: notes_01_standup.txt
+  Expected actions: 5 | Matched: 5 | Rate: 100% (min 75%)
+  Owner:    4/4
+  Due date: 1/1
+  Priority: 1/1
+  Validator warnings: 0
+  Status: PASS
+
+Sample: notes_02_voice_transcript.txt
+  Expected actions: 5 | Matched: 4 | Rate: 80% (min 60%)
+  Owner:    0/2
+  Due date: 0/0
+  Priority: 1/1
+  Validator warnings: 0
+  Status: PASS
+
+Sample: notes_03_mixed_dates.txt
+  Expected actions: 4 | Matched: 4 | Rate: 100% (min 75%)
+  Owner:    3/3
+  Due date: 1/1
+  Priority: 1/1
+  Validator warnings: 0
+  Status: PASS
+
+=== Summary ===
+Samples passed: 3/3
+```
+
+**Live eval — run 2 (2026-12-22):**
+```
+Sample: notes_01_standup.txt
+  Expected actions: 5 | Matched: 4 | Rate: 80% (min 75%)
+  Owner:    3/3
+  Due date: 1/1
+  Priority: 1/1
+  Validator warnings: 0
+  Status: PASS
+
+Sample: notes_02_voice_transcript.txt
+  Expected actions: 5 | Matched: 4 | Rate: 80% (min 60%)
+  Owner:    0/2
+  Due date: 0/0
+  Priority: 1/1
+  Validator warnings: 0
+  Status: PASS
+
+Sample: notes_03_mixed_dates.txt
+  Expected actions: 4 | Matched: 4 | Rate: 100% (min 75%)
+  Owner:    3/3
+  Due date: 1/1
+  Priority: 1/1
+  Validator warnings: 0
+  Status: PASS
+
+=== Summary ===
+Samples passed: 3/3
+```
+
+**Variance between runs:** sample 1 varied between 5/5 and 4/5 matched (owner 4/4 vs 3/3);
+samples 2 and 3 were stable. Sample 2 owners were 0/2 in both runs — the voice transcript's
+speaker labels are not being chosen as owners, which is useful evidence for the README's
+"what I would improve" section. No validator warnings were produced in either run.
+
+## Phase 4 — Frontend (YYYY-MM-DD)
+
+**What changed:** single-page HTML/CSS/JS frontend served from Spring
+Boot static resources. Two panels: paste notes + actions. Evidence
+panel appears when you click an action item and highlights the verified
+quote in the source note.
+
+**Decisions made:**
+- No framework (no React, no build step). ~200 lines of vanilla JS.
+  Rationale: matches the 6–8h budget; a reader can understand the whole
+  file in minutes; no dependency surface.
+- Warnings are rendered loudly in amber. If the validator dropped a
+  hallucinated date, the user sees the reason. This is the visible face
+  of the provenance work in Phase 3a.
+- Evidence highlighting is done in the browser after fetching the note,
+  not server-side. Keeps the API contract simple: the frontend fetches
+  the raw note + the evidence string, does the highlight with a simple
+  substring replace. No markdown/HTML sanitisation needed since we
+  escape the source first.
+- Two-column layout because the whole workflow is one loop: paste →
+  see result → see actions update. Hiding either half behind a tab
+  would break the flow.
+- Focus view is one filter option (not a separate page). Cheap, and
+  it's the feature users actually want.
+
+**UI features:**
+- Paste notes → POST /notes → summary + action items + warning count
+- Actions list: all/pending/due/overdue/done/focus + smart sort toggle
+- Checkbox to mark done (PATCH /actions/{id})
+- Click action row → evidence panel with source note + highlighted quote
+- Click same row → toggles panel off
+
+**Not built (deliberate):**
+- Mobile-first responsive: basic responsive breakpoint at 1000px, no
+  further polish. Out of scope for the brief.
+- Editing tasks in-place: PATCH currently only accepts `done`. Could
+  add `task`/`owner`/`dueDate` editing later. Not needed to demonstrate
+  the pipeline.
+- Notes list page: GET /notes exists (Phase 2) but no UI. Would be a
+  "what I'd improve" item.

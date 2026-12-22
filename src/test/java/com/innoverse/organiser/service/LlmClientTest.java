@@ -5,6 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Properties;
+
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -48,8 +52,9 @@ class LlmClientTest {
 	@Test
 	@Tag("eval")
 	void liveDeepSeekHello() {
-		String key = System.getenv("DEEPSEEK_API_KEY");
-		assumeTrue(key != null && !key.isBlank(), "Set DEEPSEEK_API_KEY to run the live DeepSeek test.");
+		String key = configuredApiKey();
+		assumeTrue(key != null && !key.isBlank(),
+				"Set deepseek.api.key in local application.properties (or DEEPSEEK_API_KEY) to run the live test.");
 
 		LlmClient client = new LlmClient(key, System.getenv().getOrDefault("DEEPSEEK_MODEL", "deepseek-flash"));
 		String reply = client.complete(
@@ -58,5 +63,30 @@ class LlmClientTest {
 
 		assertFalse(reply.isBlank(), "Expected a non-empty reply from DeepSeek");
 		System.out.println("DeepSeek says: " + reply);
+	}
+
+	/**
+	 * Resolves the key the same way the app does: environment variable first, then the
+	 * local gitignored application.properties file on the test classpath.
+	 */
+	private static String configuredApiKey() {
+		String envKey = System.getenv("DEEPSEEK_API_KEY");
+		if (envKey != null && !envKey.isBlank()) {
+			return envKey;
+		}
+		try (InputStream input = LlmClientTest.class.getClassLoader()
+				.getResourceAsStream("application.properties")) {
+			if (input != null) {
+				Properties properties = new Properties();
+				properties.load(input);
+				String value = properties.getProperty("deepseek.api.key");
+				if (value != null && !value.isBlank() && !value.startsWith("${")) {
+					return value;
+				}
+			}
+		} catch (IOException ignored) {
+			// fall through and let the assumption skip the live test
+		}
+		return null;
 	}
 }
