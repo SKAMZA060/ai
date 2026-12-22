@@ -6,6 +6,8 @@ AI Organiser turns messy meeting notes and voice-note transcripts into a short s
 verified list of action items. It keeps those action items in one persistent board so you can
 see what is pending, due, overdue, done, or most important today.
 
+Live URL to avoid manual Setup:  https://22122026.fly.dev
+ 
 ![AI Organiser landing page](docs/images/landing.png)
 
 ## What it is
